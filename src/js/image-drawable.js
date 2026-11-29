@@ -130,6 +130,11 @@ export class ClassImageDrawable {
     }
     e.stopPropagation();
     e.preventDefault();
+    // Move the editor out of the form modal: its CSS transform would otherwise make
+    // position:fixed relative to the modal (toolbars pushed off screen on desktop).
+    this.restoreParent = this.el.parentNode;
+    this.restoreNext = this.el.nextSibling;
+    document.body.appendChild(this.el);
     $(this.div).addClass('fullscreen');
     this.resetView();
     $(this.div)
@@ -151,6 +156,11 @@ export class ClassImageDrawable {
     $(this.div).removeClass('fullscreen');
     $(this.div).find('.drawable-colors').removeClass('open');
     $(this.div).off('.drawable-edit');
+    // Put the editor back where it was in the form modal.
+    if (this.restoreParent) {
+      this.restoreParent.insertBefore(this.el, this.restoreNext);
+      this.restoreParent = this.restoreNext = null;
+    }
   }
 
   // ---- Zoom (CSS transform of the canvas: point() reads the transformed position, drawing stays exact)
