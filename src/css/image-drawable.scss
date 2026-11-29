@@ -14,6 +14,7 @@ div.drawable {
         padding: 56px 0 !important;
         width: 100vw !important;
         height: 100vh !important;
+        height: 100dvh !important; // mobile browser: exclude the dynamic UI bars so the bottom toolbar stays visible
         display: flex;
         align-items: center;
         justify-content: center;
@@ -27,6 +28,7 @@ div.drawable {
             margin: auto !important;
             max-width: 100vw !important;
             max-height: calc(100vh - 112px) !important;
+            max-height: calc(100dvh - 112px) !important;
             touch-action: none;
             cursor: crosshair;
             position: relative;
