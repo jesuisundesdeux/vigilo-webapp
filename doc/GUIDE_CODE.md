@@ -386,7 +386,8 @@ du navigateur, au moment de la prise de vue, pas de la photo.
 (`#picture-preview`). Un clic sur l'aperçu le passe en plein écran (classe `fullscreen`, styles dans
 `image-drawable.scss`) avec deux barres. Pendant l'édition, l'élément est déplacé dans `document.body`
 (et remis à sa place à la fermeture) : la modale du formulaire porte un `transform` qui, sinon, calerait
-le `position:fixed` sur la modale et masquerait la barre du bas sur navigateur.
+le `position:fixed` sur la modale. Le plein écran est en `100dvh` (repli `100vh`) pour qu'au navigateur
+mobile la barre du bas reste au-dessus des barres d'outils du navigateur.
 
 Les deux barres :
 
