@@ -38,6 +38,20 @@
         <div class="filter-chips"></div>
       </section>
 
+      <section id="usertypes-select" class="filter-group filter-group-wide hide" data-toggle-group>
+        <h6><span data-i18n="usertypes">Types d'usager</span><a href="#!" class="filter-toggle"></a></h6>
+        <div class="filter-chips"></div>
+      </section>
+
+      <section id="endrange-select" class="filter-group hide" data-toggle-group>
+        <h6><span data-i18n="end-estimated">Date de fin estimée</span><a href="#!" class="filter-toggle"></a></h6>
+        <div class="filter-chips">
+          <label><input type="checkbox" name="endrange" value="overdue" checked="checked" /><span><span data-i18n="endrange-overdue">Dépassée</span><small class="chip-count"></small></span></label>
+          <label><input type="checkbox" name="endrange" value="upcoming" checked="checked" /><span><span data-i18n="endrange-upcoming">À venir</span><small class="chip-count"></small></span></label>
+          <label><input type="checkbox" name="endrange" value="none" checked="checked" /><span><span data-i18n="endrange-none">Sans date</span><small class="chip-count"></small></span></label>
+        </div>
+      </section>
+
       <section id="city-select" class="filter-group filter-group-wide" data-toggle-group>
         <h6><span data-i18n="cities">Communes</span><a href="#!" class="filter-toggle"></a></h6>
         <div class="filter-chips"></div>

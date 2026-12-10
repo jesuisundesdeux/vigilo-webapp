@@ -27,6 +27,12 @@ var resolutionIssue = null;
 var currentDraftId = null;
 // Edited observation: its photo is sent again only when replaced, drawn on or rotated
 var photoChanged = false;
+// User types (#382): active types of the instance (empty on backends < 0.0.42)
+var activeUsertypes = [];
+// Backend >= 0.0.42 (get_usertypes.php answered): user-type and end-date fields available
+var usertypesSupported = false;
+// When a single type is active it is assigned automatically (field hidden); null otherwise
+var singleUsertypeId = null;
 
 /** Show the fields of an observation or of a resolution */
 function setFormMode(resolution) {
@@ -76,6 +82,15 @@ window.startForm = async function (token) {
 
     $("#issue-comment").val(issue.comment);
     $("#issue-explanation").val(issue.explanation);
+
+    // User types (#382) and estimated end date (#383)
+    if (usertypesSupported) {
+      var ids = (issue.usertypes || []).map((u) => String(u));
+      $("#issue-usertypes input[name='issue-usertype']").each(function () {
+        this.checked = ids.indexOf($(this).val()) >= 0;
+      });
+      setEndDate(issue.end_estimated_obj || null);
+    }
     M.updateTextFields()
   }
 }
@@ -142,6 +157,11 @@ function clearForm() {
   }
   $("#modal-form-loader .determinate").css("width", "10%");
 
+  // User types and estimated end date (#382 / #383)
+  $("#issue-usertypes input[name='issue-usertype']").prop("checked", false);
+  $("#issue-usertypes-field").removeClass("invalid");
+  setEndDate(null);
+
   $("#related-issues").removeClass("invalid");
   resetRelatedIssues();
   if (!WE_ARE_ON_A_MOBILE && M.FormSelect.getInstance($("#issue-cat")[0])) {
@@ -159,6 +179,65 @@ function clearForm() {
         M.Timepicker.getInstance($("#issue-time")).open()
       }
     });
+    // Estimated end date (#383): plain date picker, no time coupling
+    M.Datepicker.init($("#issue-enddate"), {
+      container: 'body',
+      firstDay: (i18next.getResourceBundle(i18next.language).datepicker ? i18next.getResourceBundle(i18next.language).datepicker.firstDay : 0),
+      format: (i18next.getResourceBundle(i18next.language).datepicker ? i18next.getResourceBundle(i18next.language).datepicker.format : "mmm dd, yyyy"),
+      i18n: (i18next.getResourceBundle(i18next.language).datepicker ? i18next.getResourceBundle(i18next.language).datepicker : {}),
+      autoClose: true
+    });
+  }
+}
+
+/** Build the user-type checkboxes; hide the field (and auto-assign) when 0 or 1 active type. */
+function buildUsertypesField() {
+  var container = $("#issue-usertypes").empty();
+  singleUsertypeId = null;
+  if (!usertypesSupported || activeUsertypes.length <= 1) {
+    // 0 active type: nothing to assign. 1 active type: assigned automatically on submit.
+    singleUsertypeId = (activeUsertypes.length === 1) ? activeUsertypes[0].id : null;
+    $("#issue-usertypes-field").addClass("hide");
+    return;
+  }
+  activeUsertypes.forEach((t) => {
+    container.append(
+      $('<p></p>').append(
+        $('<label></label>')
+          .append($('<input type="checkbox" class="filled-in" name="issue-usertype">').val(t.id))
+          .append($('<span></span>').attr('data-i18n', 'usertype-name-' + t.id).text(i18next.t('usertype-name-' + t.id)))
+      )
+    );
+  });
+  $("#issue-usertypes-field").removeClass("hide");
+}
+
+$("#issue-enddate-clear").on("click", (e) => {
+  e.preventDefault();
+  setEndDate(null);
+});
+
+function getEndDate() {
+  var val = $("#issue-enddate").val();
+  if (!val) {
+    return null;
+  }
+  if ($("#issue-enddate").prop("type") == "date") {
+    return new Date(val);
+  }
+  var d = M.Datepicker.getInstance($("#issue-enddate")).date;
+  return d || null;
+}
+function setEndDate(date) {
+  if (!date) {
+    $("#issue-enddate").val("");
+    return;
+  }
+  if ($("#issue-enddate").prop("type") == "date") {
+    $("#issue-enddate").val(date.getFullYear() + "-" + String("0" + (date.getMonth() + 1)).slice(-2) + "-" + String("0" + (date.getDate())).slice(-2));
+  } else {
+    M.Datepicker.getInstance($("#issue-enddate")).setDate(date, true);
+    M.Datepicker.getInstance($("#issue-enddate")).setInputValue();
   }
 }
 
@@ -692,7 +771,28 @@ $("#modal-form form").submit((e) => {
     data.explanation = $("#issue-explanation").val();
     data.categorie = parseInt($("#issue-cat").val());
     data.address = $("#issue-address").val();
+
+    // User types (#382): mandatory when several active, auto-assigned when a single one, field
+    // hidden (and omitted) on instances without user types
+    if (singleUsertypeId !== null) {
+      data.usertypes = String(singleUsertypeId);
+    } else if (usertypesSupported && activeUsertypes.length > 1) {
+      var chosen = $("#issue-usertypes input[name='issue-usertype']:checked").map(function () { return $(this).val(); }).get();
+      if (chosen.length === 0) {
+        M.toast({ html: i18next.t('usertype-required'), classes: "red" });
+        $("#issue-usertypes-field").addClass("invalid");
+        e.preventDefault();
+        return;
+      }
+      data.usertypes = chosen.join(',');
+    }
+    // Estimated end date (#383): optional, 0 clears it
+    if (usertypesSupported) {
+      var endDate = getEndDate();
+      data.end_estimated = (endDate && !isNaN(endDate.getTime())) ? endDate.getTime() : 0;
+    }
   }
+  $("#issue-usertypes-field").removeClass("invalid");
   $("#related-issues").removeClass("invalid");
   // New observation or resolution: a photo is required (loaded in the editor)
   var editing = data.token !== "";
@@ -792,6 +892,17 @@ export async function init() {
       }
     }
 
+    // User types (#382) and estimated end date (#383): backend >= 0.0.42 only
+    var usertypesMap = await vigiloconfig.getUsertypes();
+    usertypesSupported = usertypesMap !== null;
+    activeUsertypes = usertypesSupported
+      ? Object.keys(usertypesMap).map((k) => usertypesMap[k]).filter((t) => !t.disable).sort((a, b) => (a.order - b.order) || (a.id - b.id))
+      : [];
+    buildUsertypesField();
+    if (usertypesSupported) {
+      $("#issue-enddate-field").removeClass("hide");
+    }
+
     initRelatedIssues();
     M.Modal.init($("#modal-form"));
     M.Modal.init($("#modal-form-loader"))
@@ -817,6 +928,7 @@ export async function init() {
       $("#issue-cat").addClass('browser-default')
       $("#issue-date").attr('type', 'date');
       $("#issue-time").attr('type', 'time');
+      $("#issue-enddate").attr('type', 'date');
     }
 
   } catch (e) {

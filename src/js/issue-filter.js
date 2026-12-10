@@ -30,6 +30,32 @@ export async function init() {
 		}
 		addCount("categories", used);
 
+		// User types (#382, backend >= 0.0.42): filter shown only when several types are active
+		var usertypesMap = await vigiloconfig.getUsertypes();
+		var activeUsertypes = usertypesMap == null ? [] : Object.keys(usertypesMap)
+			.map((k) => usertypesMap[k]).filter((t) => !t.disable).sort((a, b) => (a.order - b.order) || (a.id - b.id));
+		if (activeUsertypes.length > 1) {
+			activeUsertypes.forEach((t) => {
+				$(MODAL + " #usertypes-select .filter-chips")
+					.append(chip("usertypes", t.id, { i18n: "usertype-name-" + t.id, text: i18next.t("usertype-name-" + t.id) }, null, true));
+			});
+			addCount("usertypes", countUsertypes(issues, activeUsertypes.map((t) => t.id)));
+			$(MODAL + " #usertypes-select").removeClass("hide");
+		} else {
+			$(MODAL + " #usertypes-select").remove();
+		}
+
+		// Estimated end date (#383): filter shown only when the instance supports it
+		if (usertypesMap !== null) {
+			addCount("endrange", countBy(issues, (issue) => {
+				if (!(issue.end_estimated > 0)) { return "none"; }
+				return issue.end_estimated * 1000 < Date.now() ? "overdue" : "upcoming";
+			}));
+			$(MODAL + " #endrange-select").removeClass("hide");
+		} else {
+			$(MODAL + " #endrange-select").remove();
+		}
+
 		// Cities of the scope
 		var scope = await vigilo.getScope();
 		var cities = (scope.cities || []).sort((a, b) => parseInt(b.population) - parseInt(a.population))
@@ -56,6 +82,8 @@ export async function init() {
 		function readFilters() {
 			return {
 				categories: checkedValues("categories"),
+				usertypes: checkedValues("usertypes"),
+				endrange: checkedValues("endrange"),
 				dow: checkedValues("dow"),
 				hour: checkedValues("hour"),
 				onlyme: $(MODAL + " input[name=owner]").is(":checked"),
@@ -112,7 +140,7 @@ export async function init() {
  * window accordingly ([] = every box of the group, ["-"] = none): moderators' shortcut.
  */
 export function applyFilters(filters) {
-	["categories", "dow", "hour", "status", "city"].forEach((name) => {
+	["categories", "usertypes", "endrange", "dow", "hour", "status", "city"].forEach((name) => {
 		var values = filters[name == "city" ? "cities" : name] || [];
 		$(MODAL + " input[name=" + name + "]").each(function () {
 			$(this).prop("checked", values.length == 0 || values.indexOf($(this).val()) != -1);
@@ -151,6 +179,20 @@ function countIssue(issues, attr, keys) {
 		if (count[issue[attr]] !== undefined) {
 			count[issue[attr]]++;
 		}
+	});
+	return count;
+}
+
+// Issues carrying each user-type id (an issue counts for each of its types)
+function countUsertypes(issues, ids) {
+	var count = {};
+	ids.forEach((id) => { count[id] = 0; });
+	issues.forEach((issue) => {
+		(issue.usertypes || []).forEach((id) => {
+			if (count[id] !== undefined) {
+				count[id]++;
+			}
+		});
 	});
 	return count;
 }

@@ -11,6 +11,8 @@ const LANGUAGES = {
 export async function init() {
     var data = {};
     var cats = await vigiloconfig.getCategories();
+    // User types of the instance (backend >= 0.0.42), null on older instances
+    var usertypes = await vigiloconfig.getUsertypes();
     for (var i in LANGUAGES) {
         data[i] = {
             "translation": require("../i18n/" + i + ".json")
@@ -21,6 +23,10 @@ export async function init() {
             } else {
                 data[i].translation["category-name-"+cats[j].id] = cats[j].name;
             }
+        }
+        for (var k in usertypes){
+            data[i].translation["usertype-name-"+usertypes[k].id] =
+                (usertypes[k].i18n[i] !== undefined && usertypes[k].i18n[i] !== "") ? usertypes[k].i18n[i] : usertypes[k].name;
         }
         $("#modal-i18n .modal-content .collection").append(`<a href="#!" onclick="setLang('${i}')" class="collection-item">${LANGUAGES[i]}</a>`)
     }

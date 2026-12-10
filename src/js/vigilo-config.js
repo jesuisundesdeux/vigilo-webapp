@@ -209,6 +209,69 @@ export function getCategories() {
     return categoriesPromise;
 };
 
+// User types of the instance (backend >= 0.0.42, get_usertypes.php). Per-instance only: no national
+// fallback. Older instances have no route (404) -> getUsertypes() resolves to null, field hidden.
+function instanceUsertypesUrl() {
+    var instance = getInstance();
+    if (instance == null || !instance.api_path) {
+        return null;
+    }
+    return decodeURIComponent(instance.api_path) + "/get_usertypes.php";
+}
+
+function formatUsertypes(types) {
+    let toreturn = {};
+    for (var i in types) {
+        let i18n = [];
+        for (var j in types[i]) {
+            if (j.startsWith("utname_")) {
+                i18n[j.replace("utname_", "")] = types[i][j];
+            }
+        }
+        toreturn[types[i].utid] = {
+            id: types[i].utid,
+            name: types[i].utname,
+            i18n: i18n,
+            order: (types[i].utorder !== undefined) ? types[i].utorder : 0,
+            disable: types[i].utdisable === true || types[i].utdisable === 1,
+            custom: types[i].utcustom === true || types[i].utcustom === 1,
+        };
+    }
+    return toreturn;
+}
+
+var usertypesPromise = null;
+// Resolves to a map {id: {id, name, i18n, order, disable, custom}} or null if the instance has no
+// user types (route missing/empty): callers then hide the user-type field and filter.
+export function getUsertypes() {
+    if (usertypesPromise !== null) {
+        return usertypesPromise;
+    }
+    var url = instanceUsertypesUrl();
+    usertypesPromise = (url === null ? Promise.reject() : request(url))
+        .then((types) => {
+            if (!Array.isArray(types) || types.length == 0) {
+                return null;
+            }
+            return formatUsertypes(types);
+        })
+        .catch(() => null);
+    return usertypesPromise;
+};
+
+// Active user types (not disabled), ordered. [] when none / route missing.
+export function getActiveUsertypes() {
+    return getUsertypes().then((types) => {
+        if (types == null) {
+            return [];
+        }
+        return Object.keys(types)
+            .map((id) => types[id])
+            .filter((t) => !t.disable)
+            .sort((a, b) => (a.order - b.order) || (a.id - b.id));
+    });
+};
+
 var pkg= require('../../package.json');
 export const VERSION = pkg.name+"-"+pkg.version;
 export const VERSION_NUMBER = pkg.version;
