@@ -25,6 +25,7 @@ const HEAT = ['#f4f5f7', '#cde2fb', '#9ec5f4', '#6da7ec', '#3987e5', '#256abf', 
 
 let issues = [];
 let cats = {};
+let usertypes = null;
 let period = '12m';
 let trendChart = null;
 
@@ -55,8 +56,17 @@ export async function init() {
         // after vigilo_resolved_hide_days (backend >= 0.0.38). Older backends ignore the parameters.
         issues = await vigilo.getIssues({ archived: 1, resolvedhidden: 1 });
         cats = await vigiloconfig.getCategories();
+        // User types (#382): null on backends < 0.0.42
+        usertypes = await vigiloconfig.getUsertypes();
     } catch (e) {
         return;
+    }
+    // Show the user-type chart only when the instance has several active types
+    var activeUsertypes = usertypes == null ? [] : Object.keys(usertypes).filter((k) => !usertypes[k].disable);
+    if (activeUsertypes.length > 1) {
+        $('#stats-usertypes').removeClass('hide');
+    } else {
+        $('#stats-usertypes').remove();
     }
     $('.stats-periods button').on('click', function () {
         period = $(this).data('period');
@@ -134,10 +144,11 @@ function renderPeriod() {
     }
     var selected = start === null ? issues : issues.filter((i) => i.date_obj >= startOfDay(start));
     var label = i18next.t('stats-count', { count: selected.length, n: fmt(selected.length) });
-    $('#stats-categories .stats-card-sub, #stats-status .stats-card-sub, #stats-heatmap .stats-card-sub').text(label);
+    $('#stats-categories .stats-card-sub, #stats-status .stats-card-sub, #stats-heatmap .stats-card-sub, #stats-usertypes .stats-card-sub').text(label);
     renderKpis(selected, start);
     renderTrend(selected, start);
     renderCategories(selected);
+    renderUsertypes(selected);
     renderStatus(selected);
     renderHeatmap(selected);
 }
@@ -237,6 +248,41 @@ function renderCategories(selected) {
         li.append($('<span class="stats-rank-name"></span>').text(r.name));
         li.append($('<span class="stats-rank-value"></span>').text(fmt(r.count)));
         li.append($('<span class="stats-rank-bar"><span></span></span>').find('span').css('width', (r.count * 100 / max) + '%').end());
+        list.append(li);
+    });
+}
+
+function renderUsertypes(selected) {
+    if ($('#stats-usertypes').length == 0 || usertypes == null) {
+        return;
+    }
+    // An observation counts for each of its user types; observations without any are grouped apart
+    var counts = {};
+    var withType = 0;
+    selected.forEach((i) => {
+        (i.usertypes || []).forEach((id) => {
+            counts[id] = (counts[id] || 0) + 1;
+            withType++;
+        });
+    });
+    var rows = Object.keys(counts).map((id) => ({
+        id: id,
+        name: usertypes[id] ? i18next.t('usertype-name-' + id) : i18next.t('stats-other'),
+        count: counts[id]
+    })).sort((a, b) => b.count - a.count);
+    var max = rows.length ? rows[0].count : 0;
+    var list = $('#stats-usertypes .stats-ranking').empty();
+    if (!rows.length) {
+        list.append($('<li class="stats-empty"></li>').text(i18next.t('no-issue')));
+    }
+    rows.forEach((r) => {
+        // share among the type assignments (an observation with several types counts once per type)
+        var tip = r.name + ' : ' + i18next.t('stats-count', { count: r.count, n: fmt(r.count) }) + ' (' + pct(r.count, withType) + ')';
+        var li = $('<li tabindex="0"></li>').attr('data-tip', tip);
+        li.append($('<span class="stats-dot stats-dot-usertype"></span>'));
+        li.append($('<span class="stats-rank-name"></span>').text(r.name));
+        li.append($('<span class="stats-rank-value"></span>').text(fmt(r.count)));
+        li.append($('<span class="stats-rank-bar"><span></span></span>').find('span').css('width', (max ? r.count * 100 / max : 0) + '%').end());
         list.append(li);
     });
 }

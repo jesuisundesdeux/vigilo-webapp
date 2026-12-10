@@ -175,6 +175,23 @@ nav {
   color: $vigilo-ink-soft;
 }
 
+// User types (#382): small neutral badges on the card and the detail
+.usertype-badges { margin: 2px 0; }
+.usertype-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  margin: 2px 4px 2px 0;
+  border-radius: 10px;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  background: rgba(42, 120, 214, 0.12);
+  color: $vigilo-ink-soft;
+}
+// Estimated end date (#383): overdue dates stand out
+.issue-enddate .material-icons { vertical-align: -4px; font-size: 1rem; }
+.issue-enddate.overdue { color: #c0392b; font-weight: 600; }
+.stats-dot-usertype { background: rgba(42, 120, 214, 0.55); }
+
 // ---- Floating action buttons
 .fixed-action-btn > .btn-floating.btn-large,
 #issues > .fixed-action-btn > a.btn-floating {
