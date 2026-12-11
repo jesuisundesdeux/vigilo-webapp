@@ -84,6 +84,27 @@
         </div>
       </div>
 
+      <!-- User types (#382, backend >= 0.0.42): multi-choice, hidden by JS when 0 or 1 active type -->
+      <div class="col s12 m12 l6 xl6 onissueonly hide" id="issue-usertypes-field">
+        <div class="card-panel row">
+          <div class="col s12">
+            <label><span data-i18n="usertype">Type d'usager</span> <span class="red-text">*</span></label>
+            <div id="issue-usertypes"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estimated end date (#383, backend >= 0.0.42): optional, hidden by JS on older instances -->
+      <div class="col s12 m12 l6 xl6 onissueonly hide" id="issue-enddate-field">
+        <div class="card-panel row">
+          <div class="input-field col s12">
+            <input type="text" class="datepicker" id="issue-enddate">
+            <label for="issue-enddate"><span data-i18n="end-estimated">Date de fin estimée</span> <span class="grey-text" data-i18n="optional">(facultatif)</span></label>
+            <a href="#!" class="right grey-text" id="issue-enddate-clear" data-i18n="clear">Effacer</a>
+          </div>
+        </div>
+      </div>
+
       <!-- Comment -->
       <div class="col s12 m12 l12 xl12">
         <div class="card-panel row">

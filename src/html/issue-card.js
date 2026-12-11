@@ -20,8 +20,10 @@ export default function (issue) {
             <span class="cat-dot" style="background-color: ${escapeHtml(issue.color)}"></span><span data-i18n="category-name-${escapeHtml(issue.categorie)}">${i18next.t("category-name-"+issue.categorie)}</span>
           </h5>
           ${issue.comment ? `<p class="card-comment">${escapeHtml(issue.comment)}</p>` : ""}
+          ${(issue.usertypes && issue.usertypes.length) ? `<p class="usertype-badges">${issue.usertypes.map((ut) => `<span class="usertype-badge" data-i18n="usertype-name-${escapeHtml(ut)}">${escapeHtml(i18next.t("usertype-name-"+ut))}</span>`).join(" ")}</p>` : ""}
           <p class="grey-text">${escapeHtml(issue.address)}</p>
           <p class="grey-text" data-i18n-date="${issue.date_obj.toString()}">${issue.date_obj.toLocaleString(i18next.language.split("_")[0])}</p>
+          ${issue.end_estimated_obj ? `<p class="grey-text issue-enddate${issue.end_estimated_obj < new Date() ? ' overdue' : ''}"><i class="material-icons tiny">event</i> <span data-i18n="end-estimated">Date de fin estimée</span> : ${escapeHtml(issue.end_estimated_obj.toLocaleDateString(i18next.language.split("_")[0]))}</p>` : ""}
       </div>
   </div>
 </div>`
