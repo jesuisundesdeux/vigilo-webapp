@@ -136,9 +136,12 @@ html[data-theme="dark"] {
   #modal-filters .filter-search { border-color: $dark-border; }
   #modal-filters .ms-field {
     background: $dark-surface-2;
-    color: $dark-ink;
     border-color: $dark-border;
-    i { color: $dark-ink-soft; }
+    .ms-search-icon, .ms-caret { color: $dark-ink-soft; }
+    input.ms-input {
+      color: $dark-ink;
+      &::placeholder { color: $dark-ink; opacity: 1; }
+    }
   }
   #modal-filters .ms-empty { color: $dark-ink-soft; }
   .filters-summary { color: $dark-ink-soft; }

@@ -506,34 +506,37 @@ html.moderator-mode {
     }
   }
 
-  // Searchable multiselect (categories, cities): a compact field that expands
-  // into a search box + scrollable chip list, instead of a long inline list.
+  // Searchable multiselect (categories, cities): the field itself is a search
+  // box (the selection summary is its placeholder) that reveals a scrollable
+  // chip list below, instead of a long inline list.
   .filter-ms .ms { position: relative; }
   .ms-field {
     display: flex;
     align-items: center;
-    justify-content: space-between;
     gap: .5rem;
-    width: 100%;
-    text-align: left;
-    cursor: pointer;
-    appearance: none;
-    padding: .5rem .9rem;
+    padding: 0 .75rem;
     border: 1px solid $vigilo-border;
     border-radius: 10px;
     background: #fff;
-    color: $vigilo-ink;
-    font: inherit;
-    font-size: .9rem;
-    i { color: $vigilo-ink-soft; transition: transform .15s; flex: none; }
-    &:hover { border-color: $vigilo-ink-soft; }
-    &:focus-visible { outline: 2px solid $vigilo-link; outline-offset: 2px; }
+    .ms-search-icon, .ms-caret { color: $vigilo-ink-soft; flex: none; }
+    .ms-caret { cursor: pointer; transition: transform .15s; }
+    input.ms-input {
+      flex: 1;
+      min-width: 0;
+      border: 0;
+      box-shadow: none;
+      margin: 0;
+      height: 2.4rem;
+      font-size: .9rem;
+      color: $vigilo-ink;
+      // the summary (Toutes / N sélectionnées) is the placeholder: keep it readable
+      &::placeholder { color: $vigilo-ink; opacity: 1; }
+    }
+    &:focus-within { border-color: $vigilo-ink-soft; }
   }
-  .ms-summary { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .ms.open .ms-field i { transform: rotate(180deg); }
+  .ms.open .ms-caret { transform: rotate(180deg); }
   .ms-panel { display: none; margin-top: .5rem; }
   .ms.open .ms-panel { display: block; }
-  .ms-panel .ms-search { margin-bottom: .5rem; }
   .ms-options {
     max-height: 15rem;
     overflow-y: auto;

@@ -115,21 +115,36 @@ export async function init() {
 			refresh();
 		});
 
-		// Searchable multiselect: expand / collapse the panel and filter its options
-		$(MODAL + " .ms-field").on("click", function (e) {
-			e.preventDefault();
-			$(this).closest(".ms").toggleClass("open");
-		});
-		$(MODAL + " .ms-search input").on("input", function () {
-			var query = normalizeText($(this).val());
-			var panel = $(this).closest(".ms-panel");
+		// Searchable multiselect: the field is a search box (summary shown as placeholder)
+		// that reveals the options below and filters them as you type.
+		function msFilter(input) {
+			var query = normalizeText($(input).val());
+			var ms = $(input).closest(".ms");
 			var shown = 0;
-			panel.find(".ms-options label").each(function () {
+			ms.find(".ms-options label").each(function () {
 				var match = normalizeText($(this).text()).indexOf(query) != -1;
 				$(this).toggleClass("hide", !match);
 				if (match) { shown++; }
 			});
-			panel.find(".ms-empty").toggleClass("hide", shown > 0);
+			ms.find(".ms-empty").toggleClass("hide", shown > 0);
+		}
+		$(MODAL + " .ms-input").on("focus input", function () {
+			$(this).closest(".ms").addClass("open");
+			msFilter(this);
+		});
+		$(MODAL + " .ms-caret").on("click", function (e) {
+			e.preventDefault();
+			var ms = $(this).closest(".ms").toggleClass("open");
+			if (ms.hasClass("open")) { ms.find(".ms-input").trigger("focus"); }
+		});
+		// Keep the panel open while clicking its options; close only when focus leaves the control
+		$(MODAL).on("focusout", ".ms", function (e) {
+			var ms = this;
+			setTimeout(function () {
+				if (!$(ms).is(":hover") && !$.contains(ms, document.activeElement)) {
+					$(ms).removeClass("open");
+				}
+			}, 0);
 		});
 
 		$("#filters-reset").on("click", function (e) {
@@ -138,8 +153,8 @@ export async function init() {
 			$(MODAL + " input[name=owner]").prop("checked", false);
 			$(MODAL + " input[name=age][value=all]").prop("checked", true);
 			$(MODAL + " input[name=comment]").val("");
-			// Clear the multiselect search boxes and reveal every option again
-			$(MODAL + " .ms-search input").val("");
+			// Clear the multiselect search fields and reveal every option again
+			$(MODAL + " .ms-input").val("");
 			$(MODAL + " .ms-options label").removeClass("hide");
 			$(MODAL + " .ms-empty").addClass("hide");
 			refresh();
@@ -210,7 +225,8 @@ function updateMsSummary(section) {
 	} else {
 		text = i18next.t("ms-count", { count: checked });
 	}
-	$(section).find(".ms-summary").text(text);
+	// The selection summary is shown as the search field's placeholder
+	$(section).find(".ms-input").attr("placeholder", text);
 }
 
 function countIssue(issues, attr, keys) {
