@@ -75,6 +75,10 @@ window.startForm = async function (token) {
     setDate(issue.date_obj)
     setTime(issue.date_obj.getHours(), issue.date_obj.getMinutes());
 
+    // Keep the observation's own category selectable even if it is now disabled (not proposed otherwise)
+    if ($("#issue-cat option[value='" + parseInt(issue.categorie) + "']").length === 0) {
+      $("<option>").attr("value", issue.categorie).text(i18next.t("category-name-" + issue.categorie)).appendTo("#issue-cat");
+    }
     $("#issue-cat option").filter(function () {
       return $(this).val() == issue.categorie;
     }).prop('selected', true);
@@ -887,7 +891,9 @@ export async function init() {
     // Fill category select
     var cats = await vigiloconfig.getCategories();
     for (var i in cats) {
-      if (cats[i].disable == false || LocalDataManager.isModerator()) {
+      // Disabled categories are never proposed for a new/edited observation (an observation
+      // already filed in a disabled category is re-added at edit prefill so it stays selected).
+      if (cats[i].disable == false) {
         $("#issue-cat").append(`<option data-i18n="category-name-${i}" value="${i}">${i18next.t("category-name-"+i)}</option>`)
       }
     }
