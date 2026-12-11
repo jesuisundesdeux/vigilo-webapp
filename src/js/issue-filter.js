@@ -94,13 +94,14 @@ export async function init() {
 			};
 		}
 
-		// "All / none" link of each group, and the number of matching observations
+		// "All / none" link of each group, the multiselect summaries, and the number of matching observations
 		function refresh() {
 			$(MODAL + " [data-toggle-group]").each(function () {
 				var all = $(this).find("input[type=checkbox]");
 				var allChecked = all.filter(":checked").length == all.length;
 				$(this).find(".filter-toggle").text(i18next.t(allChecked ? "filters-none" : "filters-all"));
 			});
+			$(MODAL + " .filter-ms").each(function () { updateMsSummary(this); });
 			var n = filterIssues(issues, readFilters()).length;
 			$("#filters-summary").text(i18next.t("filters-count", { count: n }));
 		}
@@ -113,12 +114,34 @@ export async function init() {
 			all.prop("checked", all.filter(":checked").length != all.length);
 			refresh();
 		});
+
+		// Searchable multiselect: expand / collapse the panel and filter its options
+		$(MODAL + " .ms-field").on("click", function (e) {
+			e.preventDefault();
+			$(this).closest(".ms").toggleClass("open");
+		});
+		$(MODAL + " .ms-search input").on("input", function () {
+			var query = normalizeText($(this).val());
+			var panel = $(this).closest(".ms-panel");
+			var shown = 0;
+			panel.find(".ms-options label").each(function () {
+				var match = normalizeText($(this).text()).indexOf(query) != -1;
+				$(this).toggleClass("hide", !match);
+				if (match) { shown++; }
+			});
+			panel.find(".ms-empty").toggleClass("hide", shown > 0);
+		});
+
 		$("#filters-reset").on("click", function (e) {
 			e.preventDefault();
 			$(MODAL + " [data-toggle-group] input[type=checkbox]").prop("checked", true);
 			$(MODAL + " input[name=owner]").prop("checked", false);
 			$(MODAL + " input[name=age][value=all]").prop("checked", true);
 			$(MODAL + " input[name=comment]").val("");
+			// Clear the multiselect search boxes and reveal every option again
+			$(MODAL + " .ms-search input").val("");
+			$(MODAL + " .ms-options label").removeClass("hide");
+			$(MODAL + " .ms-empty").addClass("hide");
 			refresh();
 		});
 
@@ -168,6 +191,26 @@ function checkedValues(name) {
 		return ["-"];
 	}
 	return $.map(checked, (i) => $(i).val());
+}
+
+// Lower-cased and accent-stripped, for an accent-insensitive option search
+function normalizeText(text) {
+	return (text || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").trim();
+}
+
+// Multiselect field label: "all", "none" or the number of selected options
+function updateMsSummary(section) {
+	var boxes = $(section).find(".ms-options input[type=checkbox]");
+	var checked = boxes.filter(":checked").length;
+	var text;
+	if (checked == boxes.length) {
+		text = i18next.t("ms-all");
+	} else if (checked == 0) {
+		text = i18next.t("ms-none");
+	} else {
+		text = i18next.t("ms-count", { count: checked });
+	}
+	$(section).find(".ms-summary").text(text);
 }
 
 function countIssue(issues, attr, keys) {

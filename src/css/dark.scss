@@ -134,6 +134,13 @@ html[data-theme="dark"] {
   }
   #modal-filters .chip-count { background: $dark-bg; color: $dark-ink-soft; }
   #modal-filters .filter-search { border-color: $dark-border; }
+  #modal-filters .ms-field {
+    background: $dark-surface-2;
+    color: $dark-ink;
+    border-color: $dark-border;
+    i { color: $dark-ink-soft; }
+  }
+  #modal-filters .ms-empty { color: $dark-ink-soft; }
   .filters-summary { color: $dark-ink-soft; }
 
   // Stats

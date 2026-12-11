@@ -506,6 +506,41 @@ html.moderator-mode {
     }
   }
 
+  // Searchable multiselect (categories, cities): a compact field that expands
+  // into a search box + scrollable chip list, instead of a long inline list.
+  .filter-ms .ms { position: relative; }
+  .ms-field {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .5rem;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    appearance: none;
+    padding: .5rem .9rem;
+    border: 1px solid $vigilo-border;
+    border-radius: 10px;
+    background: #fff;
+    color: $vigilo-ink;
+    font: inherit;
+    font-size: .9rem;
+    i { color: $vigilo-ink-soft; transition: transform .15s; flex: none; }
+    &:hover { border-color: $vigilo-ink-soft; }
+    &:focus-visible { outline: 2px solid $vigilo-link; outline-offset: 2px; }
+  }
+  .ms-summary { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ms.open .ms-field i { transform: rotate(180deg); }
+  .ms-panel { display: none; margin-top: .5rem; }
+  .ms.open .ms-panel { display: block; }
+  .ms-panel .ms-search { margin-bottom: .5rem; }
+  .ms-options {
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: .15rem;
+  }
+  .ms-empty { color: $vigilo-ink-soft; font-size: .85rem; margin: .3rem .2rem 0; }
+
   .modal-footer {
     display: flex;
     align-items: center;

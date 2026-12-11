@@ -354,6 +354,13 @@ Les tailles des cercles par niveau de zoom sont dans la constante `STYLES` (`"0-
   affiche les compteurs par valeur, branche les liens « Tout / Aucun » (`[data-toggle-group]`), le bouton
   `#filters-reset`, le résumé `#filters-summary` (« N observations », pluriel i18next). Les filtres sont appliqués à
   la **fermeture** de `#modal-filters` (`onCloseStart` → `dataManager.setFilter(readFilters())`).
+- **Multiselect recherchable** (`.filter-ms` : **Catégories** et **Communes**, les deux listes potentiellement
+  longues) : les mêmes puces à cocher sont enfermées dans un champ repliable (`.ms-field` → `.ms-summary` « Toutes »,
+  « Aucune » ou « N sélectionnées » via `updateMsSummary()`) qui déplie un panneau `.ms-panel` (champ de recherche
+  `.ms-search` + liste défilante `.ms-options`). La recherche masque les options non correspondantes (`normalizeText()`,
+  insensible à la casse et aux accents) et affiche `.ms-empty` si aucune ne reste. Les cases restent les vraies entrées
+  (`input[name=categories]` / `input[name=city]`) : `checkedValues`, `applyFilters`, les compteurs et « Tout / Aucun »
+  sont inchangés ; `#filters-reset` vide aussi les recherches et réaffiche toutes les options.
 - **Types d'usager** (#382) : puces construites depuis `getUsertypes()`, affichées seulement s'il y a **plus d'un**
   type actif (sinon la section `#usertypes-select` est retirée). **Date de fin estimée** (#383) : section
   `#endrange-select` (dépassée / à venir / sans date) affichée seulement si l'instance a des types d'usager
