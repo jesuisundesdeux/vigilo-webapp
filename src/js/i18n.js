@@ -27,6 +27,12 @@ export async function init() {
         for (var k in usertypes){
             data[i].translation["usertype-name-"+usertypes[k].id] =
                 (usertypes[k].i18n[i] !== undefined && usertypes[k].i18n[i] !== "") ? usertypes[k].i18n[i] : usertypes[k].name;
+            // Subtypes (backend >= 0.0.43)
+            var subs = usertypes[k].subtypes || [];
+            for (var s in subs){
+                data[i].translation["usersubtype-name-"+subs[s].id] =
+                    (subs[s].i18n[i] !== undefined && subs[s].i18n[i] !== "") ? subs[s].i18n[i] : subs[s].name;
+            }
         }
         $("#modal-i18n .modal-content .collection").append(`<a href="#!" onclick="setLang('${i}')" class="collection-item">${LANGUAGES[i]}</a>`)
     }

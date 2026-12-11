@@ -209,8 +209,8 @@ lignes : un libellé long (« Ce territoire sur vigilo.city ») n'est plus coup�
 | `isClosed()` | `true` si `config.json` donne un `conf_url` (écosystème fermé : instances et catégories lues dans ce dossier, pas dans vigilo-conf) |
 | `getInstances(all)` | liste des instances depuis `citylist.json` de vigilo-conf (ou de `conf_url`), en tableau d'objets `{api_path, scope, prod, country, name}` (`name` = clé du JSON). Filtrée sur `prod` sauf mode beta, écosystème fermé ou `all` défini. Les instances personnalisées (`getCustomInstances()`) sont ajoutées à la fin, sauf en écosystème fermé. En mode dev : une seule instance `Dev` (`api_path: http://127.0.0.1`, `scope: XX_dev`) |
 | `getCustomInstances()`, `addCustomInstance(adresse, scope, nom)`, `removeCustomInstance(nom)`, `normalizeApiPath(adresse)` | **Instances personnalisées** (absentes de vigilo-conf), gardées dans `localStorage['vigilo-custom-instances']` : `{name, api_path, scope, country: "", prod: true, custom: true}`. `normalizeApiPath()` : `https://` ajouté sans schéma, fichier `.php`, `/admin…`, requête et `/` final retirés. `addCustomInstance()` vérifie le scope (`[A-Za-z0-9_-]`, 64 car.), refuse une instance `http:` depuis une page `https:` (contenu mixte), appelle `get_scope.php?scope=` (404 : territoire inconnu ; pas de `coordinate_lat_min` : pas une instance Vigilo), prend comme nom celui saisi, sinon `display_name`, sinon le scope ; refuse le nom d'une instance de la liste, remplace une instance personnalisée du même nom. Erreurs : `Error` dont le message est une clé i18n `custom-instance-error-*`. `removeCustomInstance()` oublie aussi l'instance courante si c'est elle. Pas de lien vers la page vigilo.city du territoire pour une instance personnalisée (`navs.js`) |
-| `getCategories()` | promesse, mise en cache dans le module, d'un objet `{catid: {id, name, i18n, color, disable, resolvable, custom}}` (voir §3.1) |
-| `getUsertypes()` | **Types d'usager** (#382, backend >= 0.0.42, `get_usertypes.php`) : promesse mise en cache d'un objet `{utid: {id, name, i18n, order, disable, custom}}`, ou `null` si l'instance n'en a pas (route en 404 ou liste vide : pas de repli national, les types sont propres à chaque instance). Le champ et le filtre « type d'usager » sont alors masqués |
+| `getCategories()` | promesse, mise en cache dans le module, d'un objet `{catid: {id, name, i18n, color, disable, resolvable, custom, usertypes, enddate}}` (voir §3.1). `usertypes` (backend ≥ 0.0.43, `catusertypes`) = ids des types d'usager concernés (`[]` = tous) ; `enddate` = `{mode: 'none'/'obs'/'pub', days}` (défaut de date de fin estimée) |
+| `getUsertypes()` | **Types d'usager** (#382, backend >= 0.0.42, `get_usertypes.php`) : promesse mise en cache d'un objet `{utid: {id, name, i18n, order, disable, custom, subtypes}}`, ou `null` si l'instance n'en a pas (route en 404 ou liste vide : pas de repli national, le champ et le filtre sont alors masqués). Depuis la 0.0.43, la route sert la **liste nationale** (vigilo-conf) fusionnée avec les désactivations de l'instance ; `subtypes` = tableau `{id, name, i18n, disable}` des sous-types du type |
 | `getActiveUsertypes()` | promesse de la liste des types actifs (non désactivés), triés par `order` puis `id` ; `[]` quand il n'y en a pas ou que la route manque |
 | `getInstance()` | objet de l'instance courante lu dans `localStorage['vigilo-instance']`, ou `null` |
 | `VERSION` | `"vigilo-webapp-<version>"`, envoyé dans le champ `version` de `create_issue.php` |
@@ -245,7 +245,7 @@ Toutes les URL partent de `decodeURIComponent(getInstance().api_path)`.
 | Export | Route | Remarques |
 |---|---|---|
 | `getIssues(options)` | `GET get_issues.php?<options>&scope=<scope>` | enrichit chaque observation (§3.3) ; une seule entrée par jeton (`uniqueIssues()` : avant le backend 0.0.27, une observation liée à plusieurs résolutions revenait une fois par résolution ; le statut le plus avancé est gardé, résolue > indiquée résolue > en cours > prise en compte) ; cache par URL (`issue_cache`). Normalise `usertypes` (tableau d'ids, #382) et `end_estimated` / `end_estimated_obj` (#383, `0`/`null` sur les backends < 0.0.42). Le filtre `ut` passe par `options` |
-| `createIssue(data, key)` | `POST create_issue.php[?key=]` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent ; `data.usertypes` (ids séparés par des virgules) et `data.end_estimated` transmis tels quels (#382 / #383) |
+| `createIssue(data, key)` | `POST create_issue.php[?key=]` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent ; `data.usertypes`, `data.usersubtypes` (ids séparés par des virgules, #382) et `data.end_estimated` (#383) transmis tels quels ; `end_estimated` omis quand l'utilisateur garde « durée par défaut » (le backend applique alors le défaut de la catégorie) |
 | `createResolution(data)` | `POST create_resolution.php` | idem, sans clé |
 | `addImage(token, secretId, data, isResolution, key)` | `POST add_image.php` | `data` = JPEG en base64, envoyé en formulaire `method=base64` (§4.6) ; `key` = clé de modération (`&key=`), nécessaire pour remplacer la photo d'une observation approuvée (sinon 403 `ALREADYAPPROVED`) |
 | `acl(key)` | `GET acl.php?key=` | rôle de la clé |
@@ -629,6 +629,7 @@ Chaque observation reçue (valeurs texte, voir `REST_API.md`) est complétée :
 | `resolvable` | `resolvable` de la catégorie, sinon `false` |
 | `date_obj` | `new Date(time * 1000)` |
 | `usertypes` | tableau d'ids de [types d'usager](#types-dusager) (#382 ; `[]` sur les backends < 0.0.42) |
+| `usersubtypes` | tableau d'ids de sous-types de types d'usager (#382, 0.0.43 ; `[]` sans sous-type ou backend < 0.0.43) |
 | `end_estimated`, `end_estimated_obj` | date de fin estimée : entier (timestamp Unix, `0` = aucune) et `Date` correspondante ou `null` (#383) |
 | `img_thumb_panel`, `img_panel` | `generate_panel.php?s=150&token=` et `s=800` : photo pixelisée tant que non approuvée |
 | `img`, `img_thumb` | clé de modérateur enregistrée (en mode modération ou non) : `get_photo.php?token=&key=<clé>` (une clé refusée retombe sur le panneau pixelisé, `data-fallback`) ; observation approuvée : `get_photo.php?token=` ; observation de l'auteur (son `secretid` connu) : `img_panel` / `img_thumb_panel` avec `&secretid=` (non pixelisée par `generate_panel.php`) ; sinon `img_panel` / `img_thumb_panel` |
@@ -697,11 +698,20 @@ Gabarit : `src/html/form.html`, dans `#modal-form` (fenêtre plein écran). Code
 
 - Remplit `#issue-cat` avec les catégories non désactivées (toutes en mode modération), dans l'ordre des `catid`.
 - **Types d'usager** (#382) : `buildUsertypesField()` construit des cases à cocher (`#issue-usertypes`) pour les
-  types actifs (`getActiveUsertypes()`). Avec **plusieurs** types, le champ est affiché et obligatoire ; avec **un
-  seul**, il est masqué et ce type est attribué d'office (`singleUsertypeId`) ; avec aucun, ou sur un backend < 0.0.42
-  (`getUsertypes()` nul), le champ reste masqué et le paramètre `usertypes` n'est pas envoyé.
-- **Date de fin estimée** (#383) : champ facultatif `#issue-enddate`, affiché seulement si l'instance a des types
-  d'usager (backend >= 0.0.42) ; lien « Effacer » et `M.Datepicker` sur ordinateur (`type="date"` natif sur mobile).
+  types proposés (`activeUsertypes`). Avec **plusieurs** types, le champ est affiché et obligatoire ; avec **un
+  seul**, il est masqué et ce type est attribué d'office (`singleUsertypeId`) — sauf s'il a des sous-types, alors le
+  champ reste affiché pour les choisir ; avec aucun, ou sur un backend < 0.0.42 (`getUsertypes()` nul), le champ reste
+  masqué et le paramètre `usertypes` n'est pas envoyé. **Sous-types** (0.0.43) : sous chaque type, un bloc
+  `.usertype-subtypes` (cases `issue-usersubtype`, `data-parent`), révélé quand le type est coché ; à l'envoi, seuls
+  les sous-types d'un type choisi partent (`data.usersubtypes`). **Restriction par catégorie** (0.0.43) :
+  `applyCategoryUsertypes()`, au changement de `#issue-cat` (délégué), limite `activeUsertypes` aux types permis par
+  la catégorie (`categoriesMap[catid].usertypes`, `[]` = tous) et reconstruit le champ.
+- **Date de fin estimée** (#383) : sélecteur de durée `#issue-enddate-duration` (aucune / 1 jour / 1 semaine / 1 mois /
+  6 mois / 1 an / date définie), affiché seulement si l'instance a des types d'usager (backend >= 0.0.42). Une durée
+  donne `date du jour + N jours` ; « date définie » révèle `#issue-enddate-custom` (`M.Datepicker` sur ordinateur,
+  `type="date"` natif sur mobile). Si la catégorie a un défaut (`enddate.mode` ≠ `none`), `applyCategoryEndDefault()`
+  présélectionne « Durée par défaut » : le paramètre `end_estimated` est alors **omis** pour que le backend applique
+  le défaut de la catégorie (`obs` ou `pub`) ; sinon une valeur explicite est envoyée (`0` = aucune).
 - `initRelatedIssues()` : boutons de distance et filtres des observations proposées dans une résolution (§4.5).
 - Ordinateur (`!WE_ARE_ON_A_MOBILE`) : `M.Timepicker` sur `#issue-time`, `M.FormSelect` sur `#issue-cat`, affichage
   de l'indication « coller une image ». Mobile : bouton « Prendre une photo » (`<input capture="environment">`),

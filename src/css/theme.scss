@@ -187,6 +187,10 @@ nav {
   background: rgba(42, 120, 214, 0.12);
   color: $vigilo-ink-soft;
 }
+// Subtypes (#382, 0.0.43): lighter badge, and indented block of checkboxes in the form
+.usersubtype-badge { background: rgba(42, 120, 214, 0.06); font-size: 0.75rem; }
+.usertype-subtypes { margin: 0 0 4px 28px; }
+.usertype-subtypes p { margin: 2px 0; }
 // Estimated end date (#383): overdue dates stand out
 .issue-enddate .material-icons { vertical-align: -4px; font-size: 1rem; }
 .issue-enddate.overdue { color: #c0392b; font-weight: 600; }
