@@ -182,6 +182,14 @@ function formatCategories(cat) {
             // catresolvable may be missing from older lists: hardcoded list then
             resolvable: (cat[i].catresolvable !== undefined) ? cat[i].catresolvable === true : RESOLVABLE_CATEGORIES.includes(cat[i].catid),
             custom: cat[i].catcustom === true,
+            // User types allowed for the category (backend >= 0.0.43, catusertypes). Empty = all.
+            usertypes: Array.isArray(cat[i].catusertypes) ? cat[i].catusertypes.map((u) => parseInt(u, 10)) : [],
+            // Default estimated end date of the category (backend >= 0.0.43): mode 'obs'/'pub' + days.
+            // Absent fields = no default ('none'); the form then offers no "default duration" choice.
+            enddate: {
+                mode: (cat[i].catenddatemode === "obs" || cat[i].catenddatemode === "pub") ? cat[i].catenddatemode : "none",
+                days: (cat[i].catenddatedays !== undefined) ? parseInt(cat[i].catenddatedays, 10) || 0 : 0,
+            },
         };
     }
     return toreturn;
@@ -219,6 +227,29 @@ function instanceUsertypesUrl() {
     return decodeURIComponent(instance.api_path) + "/get_usertypes.php";
 }
 
+// Subtypes of a user type (backend >= 0.0.43, utsubtypes). Each: {id, name, i18n, disable}.
+function formatSubtypes(subs) {
+    let toreturn = [];
+    if (!Array.isArray(subs)) {
+        return toreturn;
+    }
+    for (var i in subs) {
+        let i18n = [];
+        for (var j in subs[i]) {
+            if (j.startsWith("stname_")) {
+                i18n[j.replace("stname_", "")] = subs[i][j];
+            }
+        }
+        toreturn.push({
+            id: subs[i].stid,
+            name: subs[i].stname,
+            i18n: i18n,
+            disable: subs[i].stdisable === true || subs[i].stdisable === 1,
+        });
+    }
+    return toreturn;
+}
+
 function formatUsertypes(types) {
     let toreturn = {};
     for (var i in types) {
@@ -235,6 +266,8 @@ function formatUsertypes(types) {
             order: (types[i].utorder !== undefined) ? types[i].utorder : 0,
             disable: types[i].utdisable === true || types[i].utdisable === 1,
             custom: types[i].utcustom === true || types[i].utcustom === 1,
+            // Subtypes (backend >= 0.0.43); empty on older instances
+            subtypes: formatSubtypes(types[i].utsubtypes),
         };
     }
     return toreturn;

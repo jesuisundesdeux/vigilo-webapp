@@ -27,11 +27,15 @@ var resolutionIssue = null;
 var currentDraftId = null;
 // Edited observation: its photo is sent again only when replaced, drawn on or rotated
 var photoChanged = false;
-// User types (#382): active types of the instance (empty on backends < 0.0.42)
+// User types (#382): active types proposed for the chosen category (empty on backends < 0.0.42)
 var activeUsertypes = [];
+// All active types of the instance, before the category restriction (#382, 0.0.43)
+var allActiveUsertypes = [];
+// Categories map (id -> {usertypes, enddate, ...}) for the per-category restriction and end-date default
+var categoriesMap = {};
 // Backend >= 0.0.42 (get_usertypes.php answered): user-type and end-date fields available
 var usertypesSupported = false;
-// When a single type is active it is assigned automatically (field hidden); null otherwise
+// When a single type is active it is assigned automatically (field hidden unless it has subtypes); null otherwise
 var singleUsertypeId = null;
 
 /** Show the fields of an observation or of a resolution */
@@ -87,13 +91,29 @@ window.startForm = async function (token) {
     $("#issue-comment").val(issue.comment);
     $("#issue-explanation").val(issue.explanation);
 
-    // User types (#382) and estimated end date (#383)
+    // User types (#382), subtypes (0.0.43) and estimated end date (#383)
     if (usertypesSupported) {
+      // Rebuild the type field for this observation's category, then tick its types and subtypes
+      applyCategoryUsertypes();
       var ids = (issue.usertypes || []).map((u) => String(u));
       $("#issue-usertypes input[name='issue-usertype']").each(function () {
         this.checked = ids.indexOf($(this).val()) >= 0;
+        if (this.checked) {
+          $("#issue-usertypes .usertype-subtypes[data-parent='" + $(this).val() + "']").removeClass("hide");
+        }
       });
-      setEndDate(issue.end_estimated_obj || null);
+      var subids = (issue.usersubtypes || []).map((u) => String(u));
+      $("#issue-usertypes input[name='issue-usersubtype']").each(function () {
+        this.checked = subids.indexOf($(this).val()) >= 0;
+      });
+      // Existing end date shown as an explicit "Date définie" (a stored date can't be mapped to a bucket)
+      if (issue.end_estimated_obj) {
+        setEndDuration("custom");
+        setEndDate(issue.end_estimated_obj);
+      } else {
+        setEndDuration("none");
+        setEndDate(null);
+      }
     }
     M.updateTextFields()
   }
@@ -161,10 +181,12 @@ function clearForm() {
   }
   $("#modal-form-loader .determinate").css("width", "10%");
 
-  // User types and estimated end date (#382 / #383)
-  $("#issue-usertypes input[name='issue-usertype']").prop("checked", false);
+  // User types, subtypes and estimated end date (#382 / #383)
+  $("#issue-usertypes input").prop("checked", false);
+  $("#issue-usertypes .usertype-subtypes").addClass("hide");
   $("#issue-usertypes-field").removeClass("invalid");
   setEndDate(null);
+  setEndDuration("none");
 
   $("#related-issues").removeClass("invalid");
   resetRelatedIssues();
@@ -194,14 +216,28 @@ function clearForm() {
   }
 }
 
-/** Build the user-type checkboxes; hide the field (and auto-assign) when 0 or 1 active type. */
+/**
+ * Build the user-type checkboxes with their subtypes (#382). The field is hidden (type auto-assigned)
+ * when there is no type to choose: 0 active type, or a single active type with no subtype to pick.
+ */
 function buildUsertypesField() {
   var container = $("#issue-usertypes").empty();
   singleUsertypeId = null;
-  if (!usertypesSupported || activeUsertypes.length <= 1) {
-    // 0 active type: nothing to assign. 1 active type: assigned automatically on submit.
-    singleUsertypeId = (activeUsertypes.length === 1) ? activeUsertypes[0].id : null;
+  if (!usertypesSupported || activeUsertypes.length === 0) {
     $("#issue-usertypes-field").addClass("hide");
+    return;
+  }
+  if (activeUsertypes.length === 1) {
+    // Single type: assigned automatically. Show the field only to pick its subtypes, if any.
+    var only = activeUsertypes[0];
+    singleUsertypeId = only.id;
+    var subs = (only.subtypes || []).filter((s) => !s.disable);
+    if (subs.length === 0) {
+      $("#issue-usertypes-field").addClass("hide");
+      return;
+    }
+    container.append(subtypesBlock(only.id, subs, true));
+    $("#issue-usertypes-field").removeClass("hide");
     return;
   }
   activeUsertypes.forEach((t) => {
@@ -212,14 +248,117 @@ function buildUsertypesField() {
           .append($('<span></span>').attr('data-i18n', 'usertype-name-' + t.id).text(i18next.t('usertype-name-' + t.id)))
       )
     );
+    var subs = (t.subtypes || []).filter((s) => !s.disable);
+    if (subs.length > 0) {
+      container.append(subtypesBlock(t.id, subs, false));
+    }
   });
   $("#issue-usertypes-field").removeClass("hide");
+}
+
+/** Checkboxes of a type's subtypes; indented and hidden until the parent type is checked (unless always shown). */
+function subtypesBlock(parentId, subs, alwaysShown) {
+  var block = $('<div class="usertype-subtypes"></div>').attr('data-parent', parentId);
+  if (!alwaysShown) {
+    block.addClass('hide');
+  }
+  subs.forEach((s) => {
+    block.append(
+      $('<p></p>').append(
+        $('<label></label>')
+          .append($('<input type="checkbox" class="filled-in" name="issue-usersubtype">').val(s.id).attr('data-parent', parentId))
+          .append($('<span></span>').attr('data-i18n', 'usersubtype-name-' + s.id).text(i18next.t('usersubtype-name-' + s.id)))
+      )
+    );
+  });
+  return block;
+}
+
+// Show/hide a type's subtypes when the type is (un)checked; unchecking clears its subtypes
+$("#issue-usertypes").on("change", "input[name='issue-usertype']", function () {
+  var block = $("#issue-usertypes .usertype-subtypes[data-parent='" + $(this).val() + "']");
+  if (this.checked) {
+    block.removeClass("hide");
+  } else {
+    block.addClass("hide").find("input[name='issue-usersubtype']").prop("checked", false);
+  }
+});
+
+/** Restrict the proposed user types to those allowed by the chosen category (empty = all), then rebuild. */
+function applyCategoryUsertypes() {
+  if (!usertypesSupported) {
+    return;
+  }
+  var catid = parseInt($("#issue-cat").val(), 10);
+  var allowed = (categoriesMap[catid] && categoriesMap[catid].usertypes) ? categoriesMap[catid].usertypes : [];
+  activeUsertypes = (allowed.length === 0)
+    ? allActiveUsertypes.slice()
+    : allActiveUsertypes.filter((t) => allowed.indexOf(t.id) >= 0);
+  buildUsertypesField();
+}
+
+/**
+ * On a new observation, (re)select the chosen category's end-date default: "Durée par défaut" when the
+ * category has one (the field is then omitted so the backend applies it), "Aucune" otherwise. Not on
+ * an edit (the stored value is shown instead).
+ */
+function applyCategoryEndDefault() {
+  if (!usertypesSupported || $("#issue-token").val() !== "") {
+    return;
+  }
+  var cat = categoriesMap[parseInt($("#issue-cat").val(), 10)];
+  var hasDefault = cat && cat.enddate && cat.enddate.mode !== "none";
+  $("#issue-enddate-duration option[value='default']").prop("disabled", !hasDefault);
+  setEndDuration(hasDefault ? "default" : "none");
 }
 
 $("#issue-enddate-clear").on("click", (e) => {
   e.preventDefault();
   setEndDate(null);
 });
+
+// Duration picker (#383): reveal the explicit date picker only for the "Date définie" choice
+$("#issue-enddate-duration").on("change", function () {
+  toggleCustomEndDate($(this).val() === "custom");
+});
+
+/** Show / hide the explicit date picker (used only with the "Date définie" choice). */
+function toggleCustomEndDate(show) {
+  $("#issue-enddate-custom").toggleClass("hide", !show);
+}
+
+/** Set the duration select (reinit Materialize off mobile) and reveal the date picker for "custom". */
+function setEndDuration(val) {
+  $("#issue-enddate-duration").val(val);
+  if (!WE_ARE_ON_A_MOBILE && M.FormSelect.getInstance($("#issue-enddate-duration")[0])) {
+    M.FormSelect.init($("#issue-enddate-duration"));
+  }
+  toggleCustomEndDate(val === "custom");
+}
+
+/**
+ * Estimated end date for the POST from the duration picker:
+ * undefined = omit the field (the backend applies the category default), 0 = none,
+ * otherwise a timestamp in ms (now + N days, or the explicit date).
+ */
+function endEstimatedForSubmit() {
+  var sel = $("#issue-enddate-duration").val();
+  if (sel === "default") {
+    return undefined;
+  }
+  if (sel === "custom") {
+    var cd = getEndDate();
+    return (cd && !isNaN(cd.getTime())) ? cd.getTime() : 0;
+  }
+  var days = parseInt(sel, 10);
+  if (!days) {
+    return 0;
+  }
+  var d = new Date();
+  d.setHours(0, 0, 0, 0);
+  d.setDate(d.getDate() + days);
+  return d.getTime();
+}
 
 function getEndDate() {
   var val = $("#issue-enddate").val();
@@ -778,22 +917,36 @@ $("#modal-form form").submit((e) => {
 
     // User types (#382): mandatory when several active, auto-assigned when a single one, field
     // hidden (and omitted) on instances without user types
+    var chosenTypes = [];
     if (singleUsertypeId !== null) {
       data.usertypes = String(singleUsertypeId);
+      chosenTypes = [String(singleUsertypeId)];
     } else if (usertypesSupported && activeUsertypes.length > 1) {
-      var chosen = $("#issue-usertypes input[name='issue-usertype']:checked").map(function () { return $(this).val(); }).get();
-      if (chosen.length === 0) {
+      chosenTypes = $("#issue-usertypes input[name='issue-usertype']:checked").map(function () { return $(this).val(); }).get();
+      if (chosenTypes.length === 0) {
         M.toast({ html: i18next.t('usertype-required'), classes: "red" });
         $("#issue-usertypes-field").addClass("invalid");
         e.preventDefault();
         return;
       }
-      data.usertypes = chosen.join(',');
+      data.usertypes = chosenTypes.join(',');
     }
-    // Estimated end date (#383): optional, 0 clears it
+    // Subtypes (#382, backend >= 0.0.43): only those whose parent type is among the chosen types
+    if (usertypesSupported && chosenTypes.length > 0) {
+      var subs = $("#issue-usertypes input[name='issue-usersubtype']:checked")
+        .filter(function () { return chosenTypes.indexOf($(this).attr('data-parent')) >= 0; })
+        .map(function () { return $(this).val(); }).get();
+      if (subs.length > 0) {
+        data.usersubtypes = subs.join(',');
+      }
+    }
+    // Estimated end date (#383): duration picker. "default" omits the field so the backend applies
+    // the category default; otherwise a concrete timestamp (0 clears it).
     if (usertypesSupported) {
-      var endDate = getEndDate();
-      data.end_estimated = (endDate && !isNaN(endDate.getTime())) ? endDate.getTime() : 0;
+      var endVal = endEstimatedForSubmit();
+      if (endVal !== undefined) {
+        data.end_estimated = endVal;
+      }
     }
   }
   $("#issue-usertypes-field").removeClass("invalid");
@@ -890,6 +1043,7 @@ export async function init() {
   try {
     // Fill category select
     var cats = await vigiloconfig.getCategories();
+    categoriesMap = cats;
     for (var i in cats) {
       // Disabled categories are never proposed for a new/edited observation (an observation
       // already filed in a disabled category is re-added at edit prefill so it stays selected).
@@ -901,12 +1055,19 @@ export async function init() {
     // User types (#382) and estimated end date (#383): backend >= 0.0.42 only
     var usertypesMap = await vigiloconfig.getUsertypes();
     usertypesSupported = usertypesMap !== null;
-    activeUsertypes = usertypesSupported
+    allActiveUsertypes = usertypesSupported
       ? Object.keys(usertypesMap).map((k) => usertypesMap[k]).filter((t) => !t.disable).sort((a, b) => (a.order - b.order) || (a.id - b.id))
       : [];
+    activeUsertypes = allActiveUsertypes.slice();
     buildUsertypesField();
     if (usertypesSupported) {
       $("#issue-enddate-field").removeClass("hide");
+      // Update the proposed types and the end-date default when the category changes (delegated so it
+      // survives Materialize's FormSelect re-init, which rebuilds the select)
+      $(document).on("change", "#issue-cat", function () {
+        applyCategoryUsertypes();
+        applyCategoryEndDefault();
+      });
     }
 
     initRelatedIssues();
@@ -927,11 +1088,13 @@ export async function init() {
         }
       });
       M.FormSelect.init($("#issue-cat"))
+      M.FormSelect.init($("#issue-enddate-duration"))
       $(".paste-hint").removeClass('hide')
     } else {
       // Use browser default inputs on mobile
       $(".camera-capture").removeClass('hide')
       $("#issue-cat").addClass('browser-default')
+      $("#issue-enddate-duration").addClass('browser-default')
       $("#issue-date").attr('type', 'date');
       $("#issue-time").attr('type', 'time');
       $("#issue-enddate").attr('type', 'date');

@@ -12,8 +12,12 @@ modérer quand on a une clé modérateur (propre à chaque instance). Elle parle
 - La liste des instances vient de [vigilo-conf](https://github.com/jesuisundesdeux/vigilo-conf) (`main/citylist.json`,
   seulement `prod: true` sauf en mode beta).
 - Les catégories viennent de l'instance (`get_categories.php`, backend ≥ 0.0.23 : catégories propres, désactivées,
-  `catresolvable`) avec **repli** sur la liste nationale de vigilo-conf (`main/categorielist.json`) pour les instances
-  pas à jour.
+  `catresolvable` ; backend ≥ 0.0.43 : `catusertypes` = types d'usager concernés, `catenddatemode`/`catenddatedays` =
+  défaut de date de fin) avec **repli** sur la liste nationale de vigilo-conf (`main/categorielist.json`) pour les
+  instances pas à jour.
+- Les types d'usager (backend ≥ 0.0.42, `get_usertypes.php`) viennent de l'instance ; depuis le backend 0.0.43 la
+  liste de référence est **nationale** (vigilo-conf `main/usertypelist.json`, avec des **sous-types**), l'instance ne
+  fait que désactiver. Pas de repli national côté client : route absente (< 0.0.42) → champ masqué.
 - Instance choisie : `localStorage['vigilo-instance']`, ou `?instance=<nom>` dans l'URL. « Instance personnalisée… » (hors
   écosystème fermé) : instance absente de vigilo-conf (adresse de l'API + scope, vérifiés par `get_scope.php`), gardée
   dans `localStorage['vigilo-custom-instances']`. `?beta` affiche aussi les
