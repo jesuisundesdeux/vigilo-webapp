@@ -210,6 +210,8 @@ lignes : un libellé long (« Ce territoire sur vigilo.city ») n'est plus coup�
 | `getInstances(all)` | liste des instances depuis `citylist.json` de vigilo-conf (ou de `conf_url`), en tableau d'objets `{api_path, scope, prod, country, name}` (`name` = clé du JSON). Filtrée sur `prod` sauf mode beta, écosystème fermé ou `all` défini. Les instances personnalisées (`getCustomInstances()`) sont ajoutées à la fin, sauf en écosystème fermé. En mode dev : une seule instance `Dev` (`api_path: http://127.0.0.1`, `scope: XX_dev`) |
 | `getCustomInstances()`, `addCustomInstance(adresse, scope, nom)`, `removeCustomInstance(nom)`, `normalizeApiPath(adresse)` | **Instances personnalisées** (absentes de vigilo-conf), gardées dans `localStorage['vigilo-custom-instances']` : `{name, api_path, scope, country: "", prod: true, custom: true}`. `normalizeApiPath()` : `https://` ajouté sans schéma, fichier `.php`, `/admin…`, requête et `/` final retirés. `addCustomInstance()` vérifie le scope (`[A-Za-z0-9_-]`, 64 car.), refuse une instance `http:` depuis une page `https:` (contenu mixte), appelle `get_scope.php?scope=` (404 : territoire inconnu ; pas de `coordinate_lat_min` : pas une instance Vigilo), prend comme nom celui saisi, sinon `display_name`, sinon le scope ; refuse le nom d'une instance de la liste, remplace une instance personnalisée du même nom. Erreurs : `Error` dont le message est une clé i18n `custom-instance-error-*`. `removeCustomInstance()` oublie aussi l'instance courante si c'est elle. Pas de lien vers la page vigilo.city du territoire pour une instance personnalisée (`navs.js`) |
 | `getCategories()` | promesse, mise en cache dans le module, d'un objet `{catid: {id, name, i18n, color, disable, resolvable, custom}}` (voir §3.1) |
+| `getUsertypes()` | **Types d'usager** (#382, backend >= 0.0.42, `get_usertypes.php`) : promesse mise en cache d'un objet `{utid: {id, name, i18n, order, disable, custom}}`, ou `null` si l'instance n'en a pas (route en 404 ou liste vide : pas de repli national, les types sont propres à chaque instance). Le champ et le filtre « type d'usager » sont alors masqués |
+| `getActiveUsertypes()` | promesse de la liste des types actifs (non désactivés), triés par `order` puis `id` ; `[]` quand il n'y en a pas ou que la route manque |
 | `getInstance()` | objet de l'instance courante lu dans `localStorage['vigilo-instance']`, ou `null` |
 | `VERSION` | `"vigilo-webapp-<version>"`, envoyé dans le champ `version` de `create_issue.php` |
 | `VERSION_NUMBER` | version de `package.json` |
@@ -242,8 +244,8 @@ Toutes les URL partent de `decodeURIComponent(getInstance().api_path)`.
 
 | Export | Route | Remarques |
 |---|---|---|
-| `getIssues(options)` | `GET get_issues.php?<options>&scope=<scope>` | enrichit chaque observation (§3.3) ; une seule entrée par jeton (`uniqueIssues()` : avant le backend 0.0.27, une observation liée à plusieurs résolutions revenait une fois par résolution ; le statut le plus avancé est gardé, résolue > indiquée résolue > en cours > prise en compte) ; cache par URL (`issue_cache`) |
-| `createIssue(data, key)` | `POST create_issue.php[?key=]` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent |
+| `getIssues(options)` | `GET get_issues.php?<options>&scope=<scope>` | enrichit chaque observation (§3.3) ; une seule entrée par jeton (`uniqueIssues()` : avant le backend 0.0.27, une observation liée à plusieurs résolutions revenait une fois par résolution ; le statut le plus avancé est gardé, résolue > indiquée résolue > en cours > prise en compte) ; cache par URL (`issue_cache`). Normalise `usertypes` (tableau d'ids, #382) et `end_estimated` / `end_estimated_obj` (#383, `0`/`null` sur les backends < 0.0.42). Le filtre `ut` passe par `options` |
+| `createIssue(data, key)` | `POST create_issue.php[?key=]` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent ; `data.usertypes` (ids séparés par des virgules) et `data.end_estimated` transmis tels quels (#382 / #383) |
 | `createResolution(data)` | `POST create_resolution.php` | idem, sans clé |
 | `addImage(token, secretId, data, isResolution, key)` | `POST add_image.php` | `data` = JPEG en base64, envoyé en formulaire `method=base64` (§4.6) ; `key` = clé de modération (`&key=`), nécessaire pour remplacer la photo d'une observation approuvée (sinon 403 `ALREADYAPPROVED`) |
 | `acl(key)` | `GET acl.php?key=` | rôle de la clé |
@@ -260,8 +262,10 @@ Toutes les URL partent de `decodeURIComponent(getInstance().api_path)`.
 | `filterIssues(issues, filters)` | filtre pur (sans état), voir §3.4 |
 | défaut : instance de `DataManager` | état des filtres + `getData()` + `setFilter()` ; déclenche l'événement jQuery `filterchange` |
 
-`DataManager` garde les propriétés `dow`, `hour`, `categories`, `status`, `age`, `onlyme`, `cities`, `comment`
-(liste `KEYS`). `getData()` renvoie `filterIssues(await vigilo.getIssues(), this.filters())`. `setFilter(obj)` copie
+`DataManager` garde les propriétés `dow`, `hour`, `categories`, `usertypes` (#382 : ids des types d'usager),
+`endrange` (#383 : `overdue`/`upcoming`/`none` pour la date de fin estimée), `status`, `age`, `onlyme`, `cities`,
+`comment` (liste `KEYS`). `getData()` renvoie `filterIssues(await vigilo.getIssues(), this.filters())`.
+`setFilter(obj)` copie
 les clés qui changent (comparaison par `JSON.stringify`) et déclenche `$(dataManager).trigger('filterchange')` s'il y
 a eu un changement.
 
@@ -350,6 +354,10 @@ Les tailles des cercles par niveau de zoom sont dans la constante `STYLES` (`"0-
   affiche les compteurs par valeur, branche les liens « Tout / Aucun » (`[data-toggle-group]`), le bouton
   `#filters-reset`, le résumé `#filters-summary` (« N observations », pluriel i18next). Les filtres sont appliqués à
   la **fermeture** de `#modal-filters` (`onCloseStart` → `dataManager.setFilter(readFilters())`).
+- **Types d'usager** (#382) : puces construites depuis `getUsertypes()`, affichées seulement s'il y a **plus d'un**
+  type actif (sinon la section `#usertypes-select` est retirée). **Date de fin estimée** (#383) : section
+  `#endrange-select` (dépassée / à venir / sans date) affichée seulement si l'instance a des types d'usager
+  (backend >= 0.0.42) ; retirée sinon.
 - `applyFilters(filters)` (exportée, raccourci des modérateurs) : coche les cases de `#modal-filters` d'après des
   filtres au format de `dataManager.filters()` (`[]` = tout le groupe), puis `dataManager.setFilter(filters)`.
 - `checkedValues(name)` : `[]` si tout est coché (= pas de filtre, pour garder les observations dont la catégorie ou
@@ -620,6 +628,8 @@ Chaque observation reçue (valeurs texte, voir `REST_API.md`) est complétée :
 | `color` | `catcolor` de la catégorie, sinon `#9e9e9e` |
 | `resolvable` | `resolvable` de la catégorie, sinon `false` |
 | `date_obj` | `new Date(time * 1000)` |
+| `usertypes` | tableau d'ids de [types d'usager](#types-dusager) (#382 ; `[]` sur les backends < 0.0.42) |
+| `end_estimated`, `end_estimated_obj` | date de fin estimée : entier (timestamp Unix, `0` = aucune) et `Date` correspondante ou `null` (#383) |
 | `img_thumb_panel`, `img_panel` | `generate_panel.php?s=150&token=` et `s=800` : photo pixelisée tant que non approuvée |
 | `img`, `img_thumb` | clé de modérateur enregistrée (en mode modération ou non) : `get_photo.php?token=&key=<clé>` (une clé refusée retombe sur le panneau pixelisé, `data-fallback`) ; observation approuvée : `get_photo.php?token=` ; observation de l'auteur (son `secretid` connu) : `img_panel` / `img_thumb_panel` avec `&secretid=` (non pixelisée par `generate_panel.php`) ; sinon `img_panel` / `img_thumb_panel` |
 | `permLink` | `<origine><chemin de la page>?token=<token>&instance=<nom>` (fonctionne aussi sous un chemin : `/develop/`, `/webapp/`) |
@@ -631,6 +641,8 @@ Chaque observation reçue (valeurs texte, voir `REST_API.md`) est complétée :
 | `dow` | `worked`, `weekend` | jour de `date_obj` dans lun.–ven. / sam.–dim. |
 | `hour` | `morning`, `afternoon`, `night` | 6–12 h, 13–19 h, 20–5 h |
 | `categories` | identifiants (chaînes) | `String(issue.categorie)` dans la liste |
+| `usertypes` | identifiants (#382) | l'observation porte **au moins un** des types choisis ; `[]` = pas de filtre |
+| `endrange` | `overdue`, `upcoming`, `none` (#383) | date de fin estimée dépassée, à venir, ou absente |
 | `cities` | noms | `cityname` (insensible à la casse) dans la liste ; observation sans `cityname` exclue si la liste n'est pas vide |
 | `onlyme` | booléen | `secretid` connu localement |
 | `status` | valeurs de `issueStatus` | |
@@ -684,6 +696,12 @@ Gabarit : `src/html/form.html`, dans `#modal-form` (fenêtre plein écran). Code
 ### 4.1 Initialisation (`form.init()`)
 
 - Remplit `#issue-cat` avec les catégories non désactivées (toutes en mode modération), dans l'ordre des `catid`.
+- **Types d'usager** (#382) : `buildUsertypesField()` construit des cases à cocher (`#issue-usertypes`) pour les
+  types actifs (`getActiveUsertypes()`). Avec **plusieurs** types, le champ est affiché et obligatoire ; avec **un
+  seul**, il est masqué et ce type est attribué d'office (`singleUsertypeId`) ; avec aucun, ou sur un backend < 0.0.42
+  (`getUsertypes()` nul), le champ reste masqué et le paramètre `usertypes` n'est pas envoyé.
+- **Date de fin estimée** (#383) : champ facultatif `#issue-enddate`, affiché seulement si l'instance a des types
+  d'usager (backend >= 0.0.42) ; lien « Effacer » et `M.Datepicker` sur ordinateur (`type="date"` natif sur mobile).
 - `initRelatedIssues()` : boutons de distance et filtres des observations proposées dans une résolution (§4.5).
 - Ordinateur (`!WE_ARE_ON_A_MOBILE`) : `M.Timepicker` sur `#issue-time`, `M.FormSelect` sur `#issue-cat`, affichage
   de l'indication « coller une image ». Mobile : bouton « Prendre une photo » (`<input capture="environment">`),
@@ -907,6 +925,7 @@ plus anciens ignorent le paramètre), sans les filtres de la liste, sur la
 | `#stats-kpi-resolved` | part des observations approuvées de la période dont l'état est `resolved` (status 1), avec une jauge |
 | `#stats-trend` | histogramme Chart.js (`type: 'bar'`, axe `timeseries`, adaptateur date-fns) : par jour (30 jours), par mois (12 mois), par mois ou par année (« Tout », par année si la plus ancienne observation a plus de 4 ans d'écart d'année civile) ; les périodes vides valent 0 |
 | `#stats-categories` | classement des catégories (barres HTML), catégories inconnues sous la clé `stats-other` (« Autre ») |
+| `#stats-usertypes` | classement par type d'usager (#382), affiché seulement si l'instance a plus d'un type actif ; une observation compte pour chacun de ses types (part sur le total des affectations) |
 | `#stats-status` | barre empilée et légende dans l'ordre `STATUS_ORDER` (les refusées, `unknow`, n'apparaissent pas) |
 | `#stats-heatmap` | grille 7 jours (lundi d'abord) × 24 heures, 7 nuances (`HEAT`) |
 

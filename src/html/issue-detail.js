@@ -131,6 +131,14 @@ export default async function (issue) {
           <dt><i class="material-icons">event</i><span data-i18n="date">${t("date")}</span></dt>
           <dd data-i18n-date="${issue.date_obj.toString()}">${issue.date_obj.toLocaleString(lang)}</dd>
         </div>
+        ${(issue.usertypes && issue.usertypes.length) ? `<div class="issue-fact">
+          <dt><i class="material-icons">directions_walk</i><span data-i18n="usertype">${t("usertype")}</span></dt>
+          <dd>${issue.usertypes.map((ut) => `<span class="usertype-badge" data-i18n="usertype-name-${escapeHtml(ut)}">${escapeHtml(t("usertype-name-"+ut))}</span>`).join(" ")}</dd>
+        </div>` : ""}
+        ${issue.end_estimated_obj ? `<div class="issue-fact">
+          <dt><i class="material-icons">event_available</i><span data-i18n="end-estimated">${t("end-estimated")}</span></dt>
+          <dd class="issue-enddate${issue.end_estimated_obj < new Date() ? ' overdue' : ''}">${escapeHtml(issue.end_estimated_obj.toLocaleDateString(lang))}</dd>
+        </div>` : ""}
         <div class="issue-fact">
           <dt><i class="material-icons">tag</i><span data-i18n="issue-id">${t("issue-id")}</span></dt>
           <dd><a href="${escapeHtml(issue.permLink)}">${token}</a></dd>

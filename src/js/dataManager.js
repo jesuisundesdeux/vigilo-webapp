@@ -75,6 +75,27 @@ export function filterIssues(issues, filters) {
     if ((filters.categories || []).length > 0 && filters.categories.indexOf(String(issue.categorie)) == -1) {
       return false;
     }
+    // User types (#382): keep issues carrying at least one of the selected types
+    if ((filters.usertypes || []).length > 0) {
+      var issueTypes = (issue.usertypes || []).map(String);
+      if (!filters.usertypes.some((id) => issueTypes.indexOf(String(id)) >= 0)) {
+        return false;
+      }
+    }
+    // Estimated end date (#383): overdue / upcoming / none
+    if ((filters.endrange || []).length > 0) {
+      var hasEnd = (issue.end_estimated || 0) > 0;
+      var endPassed = hasEnd && issue.end_estimated * 1000 < Date.now();
+      var matchesEnd = filters.endrange.some((r) => {
+        if (r == "none") { return !hasEnd; }
+        if (r == "overdue") { return endPassed; }
+        if (r == "upcoming") { return hasEnd && !endPassed; }
+        return false;
+      });
+      if (!matchesEnd) {
+        return false;
+      }
+    }
     if (cities.length > 0 && (issue.cityname == undefined || cities.indexOf(issue.cityname.toLowerCase()) == -1)) {
       return false;
     }
@@ -94,7 +115,7 @@ export function filterIssues(issues, filters) {
   });
 }
 
-const KEYS = ['dow', 'hour', 'categories', 'status', 'age', 'onlyme', 'cities', 'comment'];
+const KEYS = ['dow', 'hour', 'categories', 'usertypes', 'endrange', 'status', 'age', 'onlyme', 'cities', 'comment'];
 
 class DataManager {
   constructor() {
@@ -103,6 +124,8 @@ class DataManager {
     this.dow = [];
     this.hour = [];
     this.categories = [];
+    this.usertypes = [];
+    this.endrange = [];
     this.status = [];
     this.age = "all";
     this.onlyme = false;
