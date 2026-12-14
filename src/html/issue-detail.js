@@ -133,7 +133,7 @@ export default async function (issue) {
         </div>
         ${(issue.usertypes && issue.usertypes.length) ? `<div class="issue-fact">
           <dt><i class="material-icons">directions_walk</i><span data-i18n="usertype">${t("usertype")}</span></dt>
-          <dd>${issue.usertypes.map((ut) => `<span class="usertype-badge" data-i18n="usertype-name-${escapeHtml(ut)}">${escapeHtml(t("usertype-name-"+ut))}</span>`).join(" ")}</dd>
+          <dd>${issue.usertypes.map((ut) => `<span class="usertype-badge" data-i18n="usertype-name-${escapeHtml(ut)}">${escapeHtml(t("usertype-name-"+ut))}</span>`).join(" ")}${(issue.usersubtypes && issue.usersubtypes.length) ? " " + issue.usersubtypes.map((st) => `<span class="usertype-badge usersubtype-badge" data-i18n="usersubtype-name-${escapeHtml(st)}">${escapeHtml(t("usersubtype-name-"+st))}</span>`).join(" ") : ""}</dd>
         </div>` : ""}
         ${issue.end_estimated_obj ? `<div class="issue-fact">
           <dt><i class="material-icons">event_available</i><span data-i18n="end-estimated">${t("end-estimated")}</span></dt>
