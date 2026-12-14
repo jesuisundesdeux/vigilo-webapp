@@ -94,12 +94,25 @@
         </div>
       </div>
 
-      <!-- Estimated end date (#383, backend >= 0.0.42): optional, hidden by JS on older instances -->
+      <!-- Estimated end date (#383, backend >= 0.0.42): optional duration picker, hidden by JS on older instances -->
       <div class="col s12 m12 l6 xl6 onissueonly hide" id="issue-enddate-field">
         <div class="card-panel row">
-          <div class="input-field col s12">
+          <div class="col s12">
+            <label for="issue-enddate-duration"><span data-i18n="end-estimated">Date de fin estimée</span> <span class="grey-text" data-i18n="optional">(facultatif)</span></label>
+            <select id="issue-enddate-duration">
+              <option value="default" data-i18n="end-duration-default" disabled>Durée par défaut</option>
+              <option value="none" data-i18n="end-duration-none" selected>Aucune</option>
+              <option value="1" data-i18n="end-duration-1d">1 jour</option>
+              <option value="7" data-i18n="end-duration-1w">1 semaine</option>
+              <option value="30" data-i18n="end-duration-1m">1 mois</option>
+              <option value="182" data-i18n="end-duration-6m">6 mois</option>
+              <option value="365" data-i18n="end-duration-1y">1 an</option>
+              <option value="custom" data-i18n="end-duration-custom">Date définie</option>
+            </select>
+          </div>
+          <div class="input-field col s12 hide" id="issue-enddate-custom">
             <input type="text" class="datepicker" id="issue-enddate">
-            <label for="issue-enddate"><span data-i18n="end-estimated">Date de fin estimée</span> <span class="grey-text" data-i18n="optional">(facultatif)</span></label>
+            <label for="issue-enddate" data-i18n="end-estimated">Date de fin estimée</label>
             <a href="#!" class="right grey-text" id="issue-enddate-clear" data-i18n="clear">Effacer</a>
           </div>
         </div>

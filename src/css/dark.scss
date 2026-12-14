@@ -40,6 +40,7 @@ html[data-theme="dark"] {
   .cards-container .card.horizontal { border-color: $dark-border; }
   .cards-container .card.horizontal .card-content p.card-comment { color: $dark-ink; }
   .usertype-badge { background: rgba(134, 182, 239, 0.18); color: $dark-ink; }
+  .usersubtype-badge { background: rgba(134, 182, 239, 0.10); }
   .issue-enddate.overdue { color: #ff8a80; }
   .skeleton-card { background: $dark-surface; border-color: $dark-border; }
   .skeleton-card * { background: linear-gradient(90deg, #262a31 0%, #30353d 40%, #262a31 80%) 0 0 / 300% 100% !important; }
