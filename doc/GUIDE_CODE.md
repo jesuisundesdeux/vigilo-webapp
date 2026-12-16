@@ -705,7 +705,9 @@ Gabarit : `src/html/form.html`, dans `#modal-form` (fenêtre plein écran). Code
   `.usertype-subtypes` (cases `issue-usersubtype`, `data-parent`), révélé quand le type est coché ; à l'envoi, seuls
   les sous-types d'un type choisi partent (`data.usersubtypes`). **Restriction par catégorie** (0.0.43) :
   `applyCategoryUsertypes()`, au changement de `#issue-cat` (délégué), limite `activeUsertypes` aux types permis par
-  la catégorie (`categoriesMap[catid].usertypes`, `[]` = tous) et reconstruit le champ.
+  la catégorie (`categoriesMap[catid].usertypes`, `[]` = tous) et reconstruit le champ. Le handler n'agit que sur un
+  **vrai** changement de catégorie (garde `appliedCat`) : il ignore le `change` synthétique asynchrone émis par
+  `M.FormSelect.init`, qui reconstruirait le champ et effacerait les types pré-cochés en édition.
 - **Date de fin estimée** (#383) : sélecteur de durée `#issue-enddate-duration` (aucune / 1 jour / 1 semaine / 1 mois /
   6 mois / 1 an / date définie), affiché seulement si l'instance a des types d'usager (backend >= 0.0.42). Une durée
   donne `date du jour + N jours` ; « date définie » révèle `#issue-enddate-custom` (`M.Datepicker` sur ordinateur,
@@ -768,7 +770,9 @@ Panoramax**.
   marqueur déplaçable, géocodeur Nominatim limité à la zone (`viewbox` + `bounded=1`), bouton de localisation
   (`leaflet.locatecontrol`, icône Material). Un clic sur la carte, un déplacement du marqueur, une localisation ou un
   résultat de géocodage appellent `setFormMapPoint`.
-- Une adresse saisie à la main dans `#issue-address` lance un géocodage tant qu'aucun point n'est placé.
+- Une adresse modifiée à la main dans `#issue-address` relance un géocodage (qui déplace le point via
+  `setFormMapPoint`), qu'un point soit déjà placé ou non — y compris en édition d'une observation (dont le point est
+  posé au pré-remplissage).
 - `setFormMapPoint(latlng, address)` :
   1. ne fait rien en mode résolution (une résolution n'a pas de position propre) ;
   2. refuse un point hors des bornes du scope (`alert`) ;
