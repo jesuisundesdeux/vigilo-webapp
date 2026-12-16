@@ -37,6 +37,10 @@ var categoriesMap = {};
 var usertypesSupported = false;
 // When a single type is active it is assigned automatically (field hidden unless it has subtypes); null otherwise
 var singleUsertypeId = null;
+// Category whose types/end-date default are currently applied. Guards against the synthetic "change"
+// Materialize FormSelect.init fires asynchronously, which would otherwise rebuild the field and wipe an
+// edit's pre-checked types. null = none applied yet.
+var appliedCat = null;
 
 /** Show the fields of an observation or of a resolution */
 function setFormMode(resolution) {
@@ -93,7 +97,9 @@ window.startForm = async function (token) {
 
     // User types (#382), subtypes (0.0.43) and estimated end date (#383)
     if (usertypesSupported) {
-      // Rebuild the type field for this observation's category, then tick its types and subtypes
+      // Rebuild the type field for this observation's category, then tick its types and subtypes.
+      // appliedCat is set so the synthetic "change" from FormSelect.init does not rebuild and clear them.
+      appliedCat = parseInt(issue.categorie, 10);
       applyCategoryUsertypes();
       var ids = (issue.usertypes || []).map((u) => String(u));
       $("#issue-usertypes input[name='issue-usertype']").each(function () {
@@ -182,6 +188,7 @@ function clearForm() {
   $("#modal-form-loader .determinate").css("width", "10%");
 
   // User types, subtypes and estimated end date (#382 / #383)
+  appliedCat = null;
   $("#issue-usertypes input").prop("checked", false);
   $("#issue-usertypes .usertype-subtypes").addClass("hide");
   $("#issue-usertypes-field").removeClass("invalid");
@@ -778,7 +785,9 @@ async function initFormMap() {
   $("i.location_searching").append('location_searching')
 
   $("#issue-address").change(() => {
-    if (!formmap.hasLayer(mapmarker)) {
+    // Editing the address re-geocodes it to move the point (markgeocode -> setFormMapPoint), even when
+    // a point is already placed (e.g. when editing an observation, whose point is set at prefill)
+    if (formmap && formmap.geocoderCtrl) {
       formmap.geocoderCtrl._input.value = $("#issue-address").val()
       formmap.geocoderCtrl._geocode()
     }
@@ -1065,6 +1074,13 @@ export async function init() {
       // Update the proposed types and the end-date default when the category changes (delegated so it
       // survives Materialize's FormSelect re-init, which rebuilds the select)
       $(document).on("change", "#issue-cat", function () {
+        var catid = parseInt($("#issue-cat").val(), 10);
+        // Ignore the synthetic "change" FormSelect.init fires for the same category (it would rebuild
+        // the field and clear an edit's pre-checked types); act only on a real category change.
+        if (catid === appliedCat) {
+          return;
+        }
+        appliedCat = catid;
         applyCategoryUsertypes();
         applyCategoryEndDefault();
       });
