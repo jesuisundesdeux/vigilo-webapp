@@ -247,17 +247,21 @@ function buildUsertypesField() {
     $("#issue-usertypes-field").removeClass("hide");
     return;
   }
+  // A configured default type is pre-checked for a new observation (not an edit: the prefill ticks the
+  // observation's own types afterwards)
+  var editing = $("#issue-token").val() !== "";
   activeUsertypes.forEach((t) => {
+    var preChecked = !editing && t.isDefault;
     container.append(
       $('<p></p>').append(
         $('<label></label>')
-          .append($('<input type="checkbox" class="filled-in" name="issue-usertype">').val(t.id))
+          .append($('<input type="checkbox" class="filled-in" name="issue-usertype">').val(t.id).prop('checked', preChecked))
           .append($('<span></span>').attr('data-i18n', 'usertype-name-' + t.id).text(i18next.t('usertype-name-' + t.id)))
       )
     );
     var subs = (t.subtypes || []).filter((s) => !s.disable);
     if (subs.length > 0) {
-      container.append(subtypesBlock(t.id, subs, false));
+      container.append(subtypesBlock(t.id, subs, preChecked));
     }
   });
   $("#issue-usertypes-field").removeClass("hide");
