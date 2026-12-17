@@ -266,6 +266,8 @@ function formatUsertypes(types) {
             order: (types[i].utorder !== undefined) ? types[i].utorder : 0,
             disable: types[i].utdisable === true || types[i].utdisable === 1,
             custom: types[i].utcustom === true || types[i].utcustom === 1,
+            // Configured default (backend >= 0.0.43, utdefault, only on an active type): pre-checked in the form
+            isDefault: types[i].utdefault === true || types[i].utdefault === 1,
             // Subtypes (backend >= 0.0.43); empty on older instances
             subtypes: formatSubtypes(types[i].utsubtypes),
         };
