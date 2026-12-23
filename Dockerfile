@@ -9,6 +9,6 @@ COPY webpack ./webpack
 COPY src ./src
 RUN WEBPACK_MODE=production npm run webpack
 
-FROM nginx:1.28-alpine
+FROM nginx:1.30-alpine
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
