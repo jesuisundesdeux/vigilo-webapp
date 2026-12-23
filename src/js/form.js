@@ -77,7 +77,9 @@ window.startForm = async function (token) {
 
     $("input[type='file']").prop("required", false)
     // current photo: sent again only if replaced, drawn on or rotated
-    renderImage(issue.img, true)
+    if (!issue.no_photo) {
+      renderImage(issue.img, true)
+    }
 
     setFormMapPoint([issue.lat_float, issue.lon_float], issue.address);
     setDate(issue.date_obj)
