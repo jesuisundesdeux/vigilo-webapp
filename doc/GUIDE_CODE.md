@@ -1118,6 +1118,10 @@ npm run server         # webpack serve : 0.0.0.0, port 80, dist/ en statique
 docker compose up      # node:22, npm install + npm run server, port ${BIND} (.env : 0.0.0.0:80)
 ```
 
+- `overrides` de `package.json` : versions corrigées imposées à des outils de construction dont le paquet parent n'est plus
+  maintenu (`renderkid`, par `html-webpack-plugin` ; `phin`, par `webpack-pwa-manifest`). Ils ne sont pas dans
+  l'application livrée. `npm audit` signale encore `file-type` (par `webpack-pwa-manifest`) : sa version corrigée n'est pas
+  compatible, et il ne lit que l'icône du dépôt.
 - Le port 80 de `devServer` demande des droits ; hors Docker, `npx webpack serve --port 8080` fonctionne.
 - `WEBPACK_MODE=development` pour un bundle non minifié (c'est la valeur de `docker-compose.yml`).
 - `docker-compose.buildprod.yml` construit seulement (`npm run webpack`).
