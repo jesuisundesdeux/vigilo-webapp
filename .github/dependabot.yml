@@ -21,6 +21,11 @@ updates:
       npm:
         patterns: ["*"]
         update-types: [minor, patch]
+    # Sass 2 removed the color functions used by Materialize 1: invalid colors, without any build
+    # error. To remove once Materialize is up to date.
+    ignore:
+      - dependency-name: sass
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
