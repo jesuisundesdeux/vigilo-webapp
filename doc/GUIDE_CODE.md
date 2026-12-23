@@ -1124,6 +1124,9 @@ npm run server         # webpack serve : 0.0.0.0, port 80, dist/ en statique
 docker compose up      # node:22, npm install + npm run server, port ${BIND} (.env : 0.0.0.0:80)
 ```
 
+- **Rester sur Sass 1** tant que Materialize est en version 1 : Sass 2 a supprimé `lighten()`, `darken()`… que Materialize
+  utilise ; la construction réussit, mais ces couleurs sont invalides dans le CSS. Dependabot ignore donc Sass 2
+  (`.github/dependabot.yml`).
 - `overrides` de `package.json` : versions corrigées imposées à des outils de construction dont le paquet parent n'est plus
   maintenu (`renderkid`, par `html-webpack-plugin` ; `phin`, par `webpack-pwa-manifest`). Ils ne sont pas dans
   l'application livrée. `npm audit` signale encore `file-type` (par `webpack-pwa-manifest`) : sa version corrigée n'est pas
