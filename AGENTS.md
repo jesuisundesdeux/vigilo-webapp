@@ -37,10 +37,12 @@ modérer quand on a une clé modérateur (propre à chaque instance). Elle parle
 | `src/js/vigilo-api.js` | Appels à l'API du backend (`get_issues.php`, `create_issue.php`, `add_image.php`, `approve.php`…) |
 | `src/js/dataManager.js` | Filtres appliqués aux observations (`filterIssues`, `periodStart`, `issueStatus`) |
 | `src/js/issue-filter.js`, `issue-list.js`, `issue-map.js`, `form.js`, `stats.js`, `moderator.js` | Filtres, liste, carte, formulaire d'envoi (observation, ou résolution depuis la fiche d'une observation), statistiques, modérateurs (clé, réglages, raccourci « À modérer », modération) |
-| `src/js/similar-issues.js`, `related-issues.js` | Observations similaires (fiche) et observations proposées dans une résolution |
+| `src/js/similar-issues.js`, `related-issues.js`, `issue-resolutions.js` | Observations similaires (fiche), observations proposées dans une résolution, onglet « Suivi » de la fiche (backend ≥ 0.0.44) |
+| `src/js/actions.js` | Clics du HTML généré (`data-action`) |
 | `src/js/image-drawable.js`, `panoramax.js`, `panoramax-capture.js` | Éditeur de photo du formulaire ; vues Panoramax (fiche, photo prise dans une vue) |
 | `src/js/photo-drafts.js` | Photos en brouillon (mobile) : prises avec la position du téléphone, gardées sur l'appareil (IndexedDB), puis transformées en observation |
 | `src/js/localDataManager.js` | Stockage local : jetons/secretid des observations envoyées, clé modérateur par instance, langue, modes beta/dev |
+| `webpack/` | Chargeur des gabarits HTML et ajout de la Content-Security-Policy |
 | `src/html/` | Gabarits HTML (inclus avec `${require('./x.html')}`, voir `webpack/html-interpolate-loader.js`) et composants JS (`issue-card.js`…) |
 | `src/css/` | SCSS : Materialize personnalisé, `theme-variables.scss` (couleurs), `theme.scss`, `dark.scss` (mode sombre), `main.scss` |
 | `src/i18n/fr_FR.json`, `en_US.json` | Traductions (clés identiques dans les deux fichiers) |
@@ -59,7 +61,9 @@ framework (pas de React/Vue).
   backend 0.0.17). Toute nouvelle route ou nouveau
   champ du backend doit avoir un repli (route en 404 → ancien comportement). Ne pas supposer une version de backend.
 - **Sécurité** : échapper toute donnée venant de l'API ou de vigilo-conf avant de l'insérer dans le HTML
-  (`escapeHtml` de `utils.js`, ou `.text()` jQuery). Les photos non approuvées restent celles pixelisées par le backend
+  (`escapeHtml` de `utils.js`, ou `.text()` jQuery). Pas d'attribut `onclick` ni de script externe (refusés par la
+  Content-Security-Policy du build) : `data-action` et `src/js/actions.js`. Une clé de modérateur passe par `withKey()`
+  de `vigilo-api.js`, jamais directement dans une URL. Les photos non approuvées restent celles pixelisées par le backend
   (`generate_panel.php`) sauf pour un modérateur.
 - **Traductions** : tout texte affiché passe par i18n (`data-i18n="clé"` dans le HTML, `i18next.t('clé')` en JS,
   `data-i18n-attr` pour les attributs) ; ajouter la clé dans **les deux** fichiers de `src/i18n/`. Pluriels i18next :
@@ -81,7 +85,7 @@ npm run server           # serveur de développement
 docker compose up        # ou avec Docker (http://127.0.0.1)
 ```
 
-Il n'y a pas de tests automatisés : la CI vérifie seulement la construction. Pour vérifier un changement, servir `dist/`
+Il n'y a pas de tests automatisés : la CI vérifie seulement la construction (et CodeQL). Pour vérifier un changement, servir `dist/`
 (par exemple `python3 -m http.server`) et le piloter dans un navigateur (Playwright), en définissant l'instance via
 `localStorage['vigilo-instance']` (JSON d'une entrée de citylist avec `name`) et en simulant `citylist.json` si besoin.
 Contrôler : aucune erreur JavaScript, affichage à 1280 et 390 px.

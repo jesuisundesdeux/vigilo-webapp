@@ -41,7 +41,7 @@ export function similarIssuesHtml(similar) {
   return title + '<div class="similar-issues-grid">' + similar.map((other) => {
     var token = safeToken(other.token);
     var meters = Math.round(other.similar_distance);
-    return `<a href="#!" class="similar-issue" onclick="viewIssue('${token}'); return false;" title="${escapeHtml(other.address)}">`
+    return `<a href="#!" class="similar-issue" data-action="view-issue" data-token="${token}" title="${escapeHtml(other.address)}">`
       + `<img src="${escapeHtml(other.img_thumb)}" data-fallback="${escapeHtml(other.img_thumb_panel)}" loading="lazy" alt="${token}">`
       + `<span class="similar-issue-caption">${meters} m · ${escapeHtml(other.date_obj.toLocaleDateString(lang))}</span>`
       + `</a>`;

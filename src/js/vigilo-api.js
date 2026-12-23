@@ -9,8 +9,73 @@ function baseUrl() {
     return decodeURIComponent(vigiloconfig.getInstance().api_path)
 };
 
-import {request, randomToken} from './utils';
+import {request, randomToken, versionAtLeast, forgetRequests} from './utils';
 var issue_cache = {};
+
+// Is the backend of the instance at least `version`? false when it can't be told
+export async function backendAtLeast(version) {
+    try {
+        return versionAtLeast((await getScope()).backend_version, version);
+    } catch (e) {
+        return false;
+    }
+}
+
+/**
+ * Options of a request made with a moderator key: in a header (backend >= 0.0.44), so that it is
+ * neither in the logs nor in the history; in the URL for an older instance, which only knows ?key=.
+ */
+async function withKey(options, key) {
+    if (!key) {
+        return options;
+    }
+    if (await backendAtLeast("0.0.44")) {
+        options.headers = Object.assign({}, options.headers, { "X-Vigilo-Key": key });
+    } else {
+        options.url += (options.url.indexOf("?") >= 0 ? "&" : "?") + "key=" + encodeURIComponent(key);
+    }
+    return options;
+}
+
+/*
+ * Original photos for a moderator. An <img> can't send a header: acl.php gives a photo pass (pkey,
+ * only good for reading photos, 24 h; backend >= 0.0.44). Older instances: the key itself.
+ */
+const PASS_MARGIN = 600; // seconds before the end from which the pass is renewed
+var photoAccess = { param: "", expires: 0 };
+
+function setPhotoAccess(key, answer, inHeader) {
+    if (!inHeader) {
+        photoAccess = { param: "&key=" + encodeURIComponent(key), expires: 0 };
+    } else if (answer.photo_pass) {
+        photoAccess = { param: "&pkey=" + encodeURIComponent(answer.photo_pass), expires: parseInt(answer.photo_pass_expires) || 0 };
+    } else {
+        photoAccess = { param: "", expires: 0 };
+    }
+}
+
+// Page left open for a long time: new pass, and new addresses of the photos
+async function renewPhotoAccess() {
+    if (photoAccess.expires === 0 || photoAccess.expires - PASS_MARGIN > Date.now() / 1000) {
+        return;
+    }
+    photoAccess = { param: "", expires: 0 };
+    await openPhotoAccess(localDataManager.activeModeratorKey()).catch(() => {});
+    clearIssueCache();
+}
+
+/** Role of the key ({role}); a moderator's key also opens the original photos */
+export async function openPhotoAccess(key) {
+    if (!key) {
+        return {};
+    }
+    var inHeader = await backendAtLeast("0.0.44");
+    var answer = await acl(key);
+    if ((answer.role == "admin" || answer.role == "moderator") && !localDataManager.isModerationOff()) {
+        setPhotoAccess(key, answer, inHeader);
+    }
+    return answer;
+}
 
 /**
  * Empty the observation cache, so the next getIssues() re-fetches from the backend.
@@ -19,6 +84,7 @@ var issue_cache = {};
  */
 export function clearIssueCache() {
     issue_cache = {};
+    forgetRequests("get_issues.php");
 }
 
 // Rank of a resolution status: 1 resolved > 4 reported resolved > 3 in progress > 2 taken into account > 0
@@ -38,7 +104,7 @@ function uniqueIssues(items) {
     });
     return items.filter((item) => best.get(item.token) === item);
 }
-export function getIssues(options) {
+export async function getIssues(options) {
     /**
      * - int GET['c'] : (Facultatif) : filtre selon catégorie
      * - int GET['t'] : (Facultatif) : filtre les observations du jour
@@ -49,6 +115,7 @@ export function getIssues(options) {
      * - int GET[''offset'] : (Facultatif) : Offset de la liste de resultat (GET['count'] obligatoire)
      */
     options = options || {};
+    await renewPhotoAccess();
     options.scope = vigiloconfig.getInstance().scope
     var url = baseUrl() + "/get_issues.php?" + Object.entries(options).map((kv) => {
         return kv[0] + "=" + encodeURIComponent(kv[1])
@@ -82,12 +149,11 @@ export function getIssues(options) {
                             // pixelated until the observation is approved
                             item.img_thumb_panel = baseUrl() + "/generate_panel.php?s=150&token=" + item.token;
                             item.img_panel = baseUrl() + "/generate_panel.php?s=800&token=" + item.token;
-                            var moderatorKey = localDataManager.activeModeratorKey();
                             var secretid = localDataManager.getTokenSecretId(item.token);
-                            if (moderatorKey) {
-                              // moderators see every original photo (a key that is not a moderator's is refused:
-                              // the image falls back on the pixelated panel)
-                              item.img = item.img_thumb = baseUrl() + "/get_photo.php?token=" + item.token + "&key=" + encodeURIComponent(moderatorKey);
+                            if (photoAccess.param) {
+                              // moderators see every original photo (refused, e.g. pass expired: the image falls
+                              // back on the pixelated panel)
+                              item.img = item.img_thumb = baseUrl() + "/get_photo.php?token=" + item.token + photoAccess.param;
                             } else if (item.approved == 1) {
                               // original photo, only served by the backend once the observation is approved
                               item.img = item.img_thumb = baseUrl() + "/get_photo.php?token=" + item.token;
@@ -117,17 +183,12 @@ function generateToken() {
     return randomToken("AZERTYUIOPQSDFGHJKLMWXCVBN1234567890", 8);
 }
 
-export function createIssue(data, key) {
+export async function createIssue(data, key) {
     if (data.token === undefined || data.token == ""){
       data.token = generateToken();
     }
-    var opts = "";
-    if (key !== undefined){
-      opts = "?key="+key;
-    }
-
     var options = {
-        url: baseUrl() + "/create_issue.php"+opts,
+        url: baseUrl() + "/create_issue.php",
         method: "POST",
         headers: {
             "Content-Type": CONTENT_TYPE_X_WWW_FORM_URLENCODED
@@ -135,7 +196,7 @@ export function createIssue(data, key) {
         body: data
 
     }
-    return request(options)
+    return request(await withKey(options, key))
 }
 
 export function createResolution(data) {
@@ -158,10 +219,9 @@ export function createResolution(data) {
 
 // key: moderator key (an approved observation's photo can only be replaced with it)
 // Photo as base64 in a form (backend >= 0.0.16; older backends are no longer supported)
-export function addImage(token, secretId, data, isResolution, key) {
-    var keyParam = key ? "&key=" + encodeURIComponent(key) : "";
+export async function addImage(token, secretId, data, isResolution, key) {
     var options = {
-        url: baseUrl() + "/add_image.php?token=" + token + "&secretid=" + secretId + "&method=base64"+(isResolution?"&type=resolution":"") + keyParam,
+        url: baseUrl() + "/add_image.php?token=" + token + "&secretid=" + secretId + "&method=base64"+(isResolution?"&type=resolution":""),
         method: "POST",
         headers: {
             "Content-Type": CONTENT_TYPE_X_WWW_FORM_URLENCODED
@@ -171,18 +231,19 @@ export function addImage(token, secretId, data, isResolution, key) {
         }
 
     }
-    return request(options)
+    return request(await withKey(options, key))
 }
 
 
-export function acl(key){
-  return request(baseUrl() + "/acl.php?key=" + key)
+// never cached: the answer depends on the key, sent in a header
+export async function acl(key){
+  return request(await withKey({ url: baseUrl() + "/acl.php" }, key), true)
 }
 
-export function approve(key, token, status){
-  var options = {
-    url: baseUrl() + "/approve.php?key=" + encodeURIComponent(key) + "&token=" + token + "&approved=" + status,
-    }
+export async function approve(key, token, status){
+  var options = await withKey({
+    url: baseUrl() + "/approve.php?token=" + token + "&approved=" + status,
+    }, key);
     // never cached: the same action can be repeated on an observation (approve, unapprove, approve...)
     return request(options, true)
 }
@@ -198,6 +259,26 @@ export function deleteIssue(token, secretId) {
 export function getScope(){
     var url = baseUrl() + "/get_scope.php?scope=" + vigiloconfig.getInstance().scope;
     return request(url);
+}
+
+/** Panel (pixelated photo) of an observation, `size` pixels wide */
+export function panelUrl(token, size) {
+    return baseUrl() + "/generate_panel.php?s=" + size + "&token=" + token;
+}
+
+/** Photo of a validated resolution */
+export function resolutionPhotoUrl(token) {
+    return baseUrl() + "/get_photo.php?type=resolution&token=" + token;
+}
+
+/** Resolutions of a published observation (backend >= 0.0.44), [] when none or with an older backend */
+export async function getResolutions(token) {
+    if (!await backendAtLeast("0.0.44")) {
+        return [];
+    }
+    return request(baseUrl() + "/get_resolutions.php?token=" + encodeURIComponent(token), true)
+        .then((r) => (r && Array.isArray(r.resolutions)) ? r.resolutions : [])
+        .catch(() => []);
 }
 
 // Banner (announcement) configured in the admin, or null (no banner, or older backend without the route).
