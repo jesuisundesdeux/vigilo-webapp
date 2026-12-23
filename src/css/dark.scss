@@ -180,6 +180,15 @@ html[data-theme="dark"] {
     color: $dark-ink;
     border-color: $dark-border;
   }
+  .leaflet-control-geocoder {
+    --leaflet-control-geocoder-background: #{$dark-surface};
+    --leaflet-control-geocoder-color: #{$dark-ink};
+    --leaflet-control-geocoder-muted-color: #{$dark-ink-soft};
+    --leaflet-control-geocoder-error-color: #{$dark-ink-soft};
+    --leaflet-control-geocoder-border-color: #{$dark-border};
+    --leaflet-control-geocoder-hover-background: #{$dark-surface-2};
+    color-scheme: dark;
+  }
   .leaflet-control-layers-expanded { color: $dark-ink; }
   .leaflet-popup-content-wrapper, .leaflet-popup-tip { background: $dark-surface; color: $dark-ink; }
   .leaflet-control-attribution { background: rgba($dark-surface, 0.8) !important; color: $dark-ink-soft; a { color: $dark-link; } }

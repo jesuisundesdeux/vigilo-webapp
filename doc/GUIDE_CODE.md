@@ -812,6 +812,8 @@ Panoramax**.
 - Une adresse modifiée à la main dans `#issue-address` relance un géocodage (qui déplace le point via
   `setFormMapPoint`), qu'un point soit déjà placé ou non — y compris en édition d'une observation (dont le point est
   posé au pré-remplissage).
+- `translateGeocoder(container)` : textes de la recherche d'adresse de la carte (`map-search*`), posés en `data-i18n` pour suivre le
+  changement de langue ; ses couleurs en thème sombre passent par ses variables CSS (`dark.scss`).
 - `setFormMapPoint(latlng, address)` :
   1. ne fait rien en mode résolution (une résolution n'a pas de position propre) ;
   2. refuse un point hors des bornes du scope (`alert`) ;
