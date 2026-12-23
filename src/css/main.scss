@@ -506,6 +506,76 @@ html.moderator-mode {
     }
   }
 
+  // Long groups: drop-down list with checkboxes
+  .filter-dropdown-btn {
+    display: flex;
+    align-items: center;
+    gap: .5rem;
+    width: 100%;
+    min-height: 2.75rem;
+    padding: .4rem .6rem .4rem 1rem;
+    border: 1px solid $vigilo-border;
+    border-radius: $vigilo-radius-small;
+    background: #fff;
+    color: $vigilo-ink;
+    font: inherit;
+    font-size: .95rem;
+    text-align: left;
+    cursor: pointer;
+    &:hover { border-color: $vigilo-ink-soft; }
+    &:focus-visible { outline: 2px solid $vigilo-link; outline-offset: 2px; }
+    i { flex: none; color: $vigilo-ink-soft; transition: transform .15s; }
+    &[aria-expanded="true"] i { transform: rotate(180deg); }
+  }
+  .filtered .filter-dropdown-btn { border-color: $vigilo-ink; font-weight: 600; }
+  .filter-dropdown-value {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .filter-dropdown-count {
+    flex: none;
+    padding: .1rem .5rem;
+    border-radius: 999px;
+    background: $vigilo-ink;
+    color: #fff;
+    &:empty { display: none; }
+  }
+  .filter-dropdown-panel {
+    margin-top: .35rem;
+    padding: .5rem;
+    border: 1px solid $vigilo-border;
+    border-radius: $vigilo-radius-small;
+    background: #fff;
+    &[hidden] { display: none; }
+  }
+  .filter-no-result { margin: .75rem .5rem; color: $vigilo-ink-soft; &[hidden] { display: none; } }
+  .filter-options {
+    max-height: 17rem;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    label { display: block; border-radius: 6px; &[hidden] { display: none; } }
+    label:hover { background: $vigilo-bg; }
+    input + span {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      height: auto;
+      min-height: 2.5rem;
+      padding: .3rem .5rem .3rem 2.5rem;
+      line-height: 1.25;
+      color: $vigilo-ink;
+      font-size: .95rem;
+      &::before, &::after { margin-left: .5rem; top: .65rem; }
+    }
+    input:checked + span::before { top: .35rem; }
+    .filter-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .chip-count { flex: none; }
+  }
+  .filter-dropdown-panel .filter-search { margin-bottom: .4rem; }
+
   .modal-footer {
     display: flex;
     align-items: center;

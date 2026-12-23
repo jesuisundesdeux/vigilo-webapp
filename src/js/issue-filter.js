@@ -4,14 +4,98 @@ import errorCard from '../html/error';
 import dataManager, { filterIssues, issueStatus, periodStart } from './dataManager';
 import LocalDataManager from './localDataManager';
 import i18next from 'i18next';
-import { escapeHtml } from './utils';
+import { escapeHtml, flatString } from './utils';
 
 const MODAL = "#modal-filters";
+// Groups built from the instance: shown as a drop-down list from this number of values, and with
+// a search field from the second one
+const DROPDOWN_FROM = 7;
+const SEARCH_FROM = 10;
 
 function chip(name, value, label, color, checked) {
 	var dot = color ? `<i class="chip-dot" style="background:${escapeHtml(color)}"></i>` : "";
 	return `<label><input type="checkbox" name="${name}" value="${escapeHtml(value)}"${checked ? ' checked="checked"' : ''} />`
-		+ `<span>${dot}<span${label.i18n ? ` data-i18n="${escapeHtml(label.i18n)}"` : ''}>${escapeHtml(label.text)}</span><small class="chip-count"></small></span></label>`;
+		+ `<span>${dot}<span class="filter-label"${label.i18n ? ` data-i18n="${escapeHtml(label.i18n)}"` : ''}>${escapeHtml(label.text)}</span><small class="chip-count"></small></span></label>`;
+}
+
+/** Turns the chips of a group into a drop-down list with checkboxes, when there are many of them */
+function makeDropdown(id) {
+	var group = $(MODAL + " #" + id);
+	var options = group.find(".filter-chips");
+	var size = options.children().length;
+	if (size < DROPDOWN_FROM) {
+		return;
+	}
+	var title = group.find("h6 > span").first().attr("id", id + "-title");
+	var button = $(`<button type="button" class="filter-dropdown-btn" aria-expanded="false" aria-controls="${id}-panel" aria-labelledby="${id}-title ${id}-value">`
+		+ `<span class="filter-dropdown-value" id="${id}-value"></span><small class="filter-dropdown-count"></small>`
+		+ `<i class="material-icons" aria-hidden="true">expand_more</i></button>`);
+	var panel = $(`<div class="filter-dropdown-panel" id="${id}-panel" role="group" aria-labelledby="${title.attr("id")}" hidden></div>`);
+	options.removeClass("filter-chips").addClass("filter-options").before(button);
+	panel.insertAfter(button).append(options);
+	if (size >= SEARCH_FROM) {
+		var search = $(`<input type="search" autocomplete="off" data-i18n-attr='{"placeholder": "filters-search", "aria-label": "filters-search"}' />`)
+			.attr({ placeholder: i18next.t("filters-search"), "aria-label": i18next.t("filters-search") })
+			.on("input", () => searchOptions(group));
+		panel.prepend($('<div class="filter-search"><i class="material-icons" aria-hidden="true">search</i></div>').append(search),
+			$('<p class="filter-no-result" data-i18n="filters-no-result" hidden></p>').text(i18next.t("filters-no-result")));
+	}
+	group.removeClass("filter-group-wide").addClass("filter-dropdown");
+	button.on("click", () => {
+		var open = panel.prop("hidden");
+		closeDropdowns();
+		if (open) {
+			panel.prop("hidden", false);
+			button.attr("aria-expanded", "true");
+			panel[0].scrollIntoView({ block: "nearest" });
+		}
+	});
+	// Escape closes the list, not the whole window
+	group[0].addEventListener("keydown", (e) => {
+		if (e.key == "Escape" && !panel.prop("hidden")) {
+			e.stopPropagation();
+			e.preventDefault();
+			closeDropdowns();
+			button.trigger("focus");
+		}
+	});
+}
+
+function closeDropdowns() {
+	$(MODAL + " .filter-dropdown").each(function () {
+		$(this).find(".filter-dropdown-panel").prop("hidden", true);
+		$(this).find(".filter-dropdown-btn").attr("aria-expanded", "false");
+		if ($(this).find("input[type=search]").val()) {
+			$(this).find("input[type=search]").val("");
+			searchOptions($(this));
+		}
+	});
+}
+
+/** Only shows the values containing the searched text (without case nor accents) */
+function searchOptions(group) {
+	var text = flatString(group.find("input[type=search]").val());
+	var found = 0;
+	group.find(".filter-options label").each(function () {
+		var match = flatString($(this).find(".filter-label").text()).indexOf(text) != -1;
+		$(this).prop("hidden", !match);
+		found += match ? 1 : 0;
+	});
+	group.find(".filter-no-result").prop("hidden", found > 0);
+}
+
+/** Text of the closed lists: everything, nothing, or the names of the checked values */
+function refreshDropdowns() {
+	$(MODAL + " .filter-dropdown").each(function () {
+		var all = $(this).find(".filter-options input");
+		var checked = all.filter(":checked");
+		var partial = checked.length > 0 && checked.length < all.length;
+		$(this).find(".filter-dropdown-value").text(partial
+			? $.map(checked, (i) => $(i).parent().find(".filter-label").text()).join(", ")
+			: i18next.t(checked.length ? "filters-everything" : "filters-nothing"));
+		$(this).find(".filter-dropdown-count").text(partial ? checked.length + " / " + all.length : "");
+		$(this).toggleClass("filtered", checked.length < all.length);
+	});
 }
 
 export async function init() {
@@ -68,6 +152,14 @@ export async function init() {
 			$(MODAL + " #city-select").remove()
 		}
 
+		["categories-select", "usertypes-select", "city-select"].forEach(makeDropdown);
+		// A click elsewhere closes the open list
+		$(MODAL).on("click", (e) => {
+			if (!$(e.target).closest(".filter-dropdown").length) {
+				closeDropdowns();
+			}
+		});
+
 		addCount("status", countBy(issues, issueStatus));
 		addCount("age", countIssueAge(issues));
 		addCount("hour", countBy(issues, (issue) => {
@@ -101,6 +193,7 @@ export async function init() {
 				var allChecked = all.filter(":checked").length == all.length;
 				$(this).find(".filter-toggle").text(i18next.t(allChecked ? "filters-none" : "filters-all"));
 			});
+			refreshDropdowns();
 			var n = filterIssues(issues, readFilters()).length;
 			$("#filters-summary").text(i18next.t("filters-count", { count: n }));
 		}
@@ -125,6 +218,7 @@ export async function init() {
 		M.Modal.init($(MODAL));
 		M.Modal.getInstance($(MODAL)).options.onOpenStart = refresh;
 		M.Modal.getInstance($(MODAL)).options.onCloseStart = function () {
+			closeDropdowns();
 			dataManager.setFilter(readFilters());
 		}
 
