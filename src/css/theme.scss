@@ -742,6 +742,12 @@ nav {
   overflow: hidden;
 }
 
+// Address search of the map: results as wide as the field
+.leaflet-control-geocoder-alternatives {
+  inline-size: 0;
+  min-inline-size: 100%;
+}
+
 // Mini map in the observation detail (replaces the backend's static map image)
 .issue-minimap-wrapper {
   margin-top: 12px;
