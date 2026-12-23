@@ -155,6 +155,7 @@
     "solved-reports": "Observations résolues",
     "solved-reports-required": "Vous devez sélectionner au moins une observation résolue",
     "location-required": "Veuillez indiquer la localisation de l'observation sur la carte",
+    "date-invalid": "Vérifiez la date : elle ne peut pas être dans le futur ni avant 2000",
     "photo-required": "Ajoutez une photo",
     "photo-kept": "La photo actuelle est conservée. Pour la remplacer, choisissez une autre photo.",
     "date-required": "Veuillez indiquer la date de l'observation",

@@ -851,6 +851,8 @@ que soient les filtres ; une vignette se (dé)sélectionne au clic (ou Espace / 
 Au `submit` du formulaire (validation HTML5 des champs `required` d'abord) :
 
 1. date valide obligatoire (`date-required`), combinée avec l'heure ; `data.time` en millisecondes ;
+   une nouvelle observation ou résolution datée d'avant 2000 ou de plus d'un jour dans le futur est arrêtée avant l'envoi
+   (`date-invalid`), comme le ferait le backend ≥ 0.0.44 (`PARAMINVALID`) ; l'explication est limitée à 1 000 caractères ;
 2. observation : point placé obligatoire (`location-required`) ; champs `scope`, `coordinates_lat`,
    `coordinates_lon`, `explanation`, `categorie`, `address` ; résolution : `tokenlist` obligatoire ;
 3. champs communs : `token` (vide, ou jeton en modification), `comment` (50 caractères max. côté champ), `version` ;
