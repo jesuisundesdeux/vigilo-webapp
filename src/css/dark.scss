@@ -132,6 +132,7 @@ html[data-theme="dark"] {
   .dropdown-content { background-color: $dark-surface-2; li > a, li > span { color: $dark-ink; } li:hover, li.selected { background-color: #30353d; } }
   [type="checkbox"] + span:not(.lever), [type="radio"] + span { color: $dark-ink; }
   [type="checkbox"]:not(:checked) + span:not(.lever):before { border-color: $dark-ink-soft; }
+  [type="checkbox"]:checked + span:not(.lever):before { border-right-color: #fdd835; border-bottom-color: #fdd835; }
   .switch label { color: $dark-ink-soft; }
 
   // Filters (chips)
@@ -146,6 +147,15 @@ html[data-theme="dark"] {
   }
   #modal-filters .chip-count { background: $dark-bg; color: $dark-ink-soft; }
   #modal-filters .filter-search { border-color: $dark-border; }
+  #modal-filters .filter-dropdown-btn, #modal-filters .filter-dropdown-panel {
+    background: $dark-surface-2;
+    color: $dark-ink;
+    border-color: $dark-border;
+  }
+  #modal-filters .filtered .filter-dropdown-btn { border-color: #fdd835; }
+  #modal-filters .filter-dropdown-count { background: #fdd835; color: #111; }
+  #modal-filters .filter-options input + span { color: $dark-ink; }
+  #modal-filters .filter-options label:hover { background: $dark-surface; }
   .filters-summary { color: $dark-ink-soft; }
 
   // Stats

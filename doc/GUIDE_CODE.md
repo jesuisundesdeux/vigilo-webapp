@@ -390,6 +390,10 @@ Les tailles des cercles par niveau de zoom sont dans la constante `STYLES` (`"0-
   type actif (sinon la section `#usertypes-select` est retirée). **Date de fin estimée** (#383) : section
   `#endrange-select` (dépassée / à venir / sans date) affichée seulement si l'instance a des types d'usager
   (backend >= 0.0.42) ; retirée sinon.
+- **Listes longues** : à partir de `DROPDOWN_FROM` (7) valeurs, `makeDropdown(id)` transforme les puces des catégories, des
+  types d'usager ou des communes en **liste déroulante à cases** (mêmes `input`, donc même lecture des filtres) : bouton
+  avec les valeurs cochées et leur nombre (`refreshDropdowns()`), champ de recherche sans casse ni accents à partir de
+  `SEARCH_FROM` (10) valeurs, une seule liste ouverte à la fois, Échap ferme la liste et non la fenêtre.
 - `applyFilters(filters)` (exportée, raccourci des modérateurs) : coche les cases de `#modal-filters` d'après des
   filtres au format de `dataManager.filters()` (`[]` = tout le groupe), puis `dataManager.setFilter(filters)`.
 - `checkedValues(name)` : `[]` si tout est coché (= pas de filtre, pour garder les observations dont la catégorie ou
