@@ -772,7 +772,11 @@ async function initFormMap() {
     })
   }).on('markgeocode', function (e) {
     setFormMapPoint(e.geocode.center, e.geocode)
+  }).on('startgeocode', function () {
+    // Text shown when nothing is found, in the current language
+    this.options.errorMessage = i18next.t("map-search-no-result");
   }).addTo(formmap)
+  translateGeocoder(formmap.geocoderCtrl.getContainer())
 
   locate({
     locateOptions: {
@@ -799,6 +803,21 @@ async function initFormMap() {
 }
 
 
+
+/** Texts of the address search of the map: translated now, and by i18n.js when the language changes */
+function translateGeocoder(container) {
+  var texts = [
+    [".leaflet-control-geocoder-icon", { "aria-label": "map-search", "title": "map-search" }],
+    ["input", { "placeholder": "map-search-placeholder" }]
+  ];
+  texts.forEach(([selector, attrs]) => {
+    var element = $(container).find(selector).attr("data-i18n-attr", JSON.stringify(attrs));
+    for (var name in attrs) {
+      element.attr(name, i18next.t(attrs[name]));
+    }
+  });
+  $(container).find("label").attr("data-i18n", "map-search").text(i18next.t("map-search"));
+}
 
 async function setFormMapPoint(latlng, address) {
   // a resolution has no position of its own
