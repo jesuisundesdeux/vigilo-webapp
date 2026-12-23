@@ -25,7 +25,7 @@ async function keyState(key) {
     return "none";
   }
   try {
-    var acl = await vigilo.acl(encodeURIComponent(key));
+    var acl = await vigilo.openPhotoAccess(key);
     if (acl.role == "admin" || acl.role == "moderator") {
       return localDataManager.isModerationOff() ? "off" : "active";
     }

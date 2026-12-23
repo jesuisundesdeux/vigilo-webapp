@@ -18,6 +18,6 @@ export async function init() {
         $("#instance-page").attr("href", instancePageUrl(instance.name)).parent().removeClass("hide");
     }
     var version = (await vigilo.getScope()).backend_version
-    $("li#version-server a").append(version)
-    $("li#version-server a").attr("href", $("li#version-server a").attr("href")+version)
+    $("li#version-server a").append(document.createTextNode(version))
+    $("li#version-server a").attr("href", $("li#version-server a").attr("href")+encodeURIComponent(version))
 }

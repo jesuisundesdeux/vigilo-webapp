@@ -168,7 +168,9 @@ lignes : un libellé long (« Ce territoire sur vigilo.city ») n'est plus coup�
 | `vigilo-config.js` | instances, catégories, instance courante, constantes de version |
 | `vigilo-api.js` | appels à l'API du backend |
 | `utils.js` | requêtes HTTP avec cache, échappement, jetons aléatoires, distance, adresse aplatie |
+| `actions.js` | clics du HTML généré : `data-action="…"` (pas de `onclick`, refusé par la CSP) |
 | `similar-issues.js` | observations similaires de la fiche d'une observation |
+| `issue-resolutions.js` | onglet « Suivi » de la fiche : résolutions de l'observation |
 | `related-issues.js` | observations proposées dans une résolution (filtres, sélection) |
 | `theme.js` | mode sombre : choix automatique / clair / sombre, bouton du menu |
 | `dataManager.js` | état des filtres et filtrage des observations |
@@ -228,7 +230,9 @@ Constante interne `RESOLVABLE_CATEGORIES = [2,3,4,5,6,7,8,11,100]` : repli quand
 |---|---|
 | `request(options, nocache)` | requête XHR ; `options` est une URL ou `{url, method, headers, body}`. Avec `Content-Type: application/x-www-form-urlencoded` et un `body` objet, le corps est encodé. Résout le JSON de la réponse. Cache des GET (voir §3.2) |
 | `escapeHtml(value)` | échappe `& < > " '` ; `null`/`undefined` → `""` |
-| `safeToken(token)` | ne garde que `[A-Za-z0-9_-]` : pour insérer un jeton dans un `onclick="viewIssue('...')"` |
+| `safeToken(token)` | ne garde que `[A-Za-z0-9_-]` : jeton inséré dans un attribut, une URL ou un sélecteur |
+| `versionAtLeast(version, minimum)` | compare deux versions `X.Y.Z` ; `false` si la version est inconnue |
+| `forgetRequests(route)` | oublie les réponses gardées d'une route (voir §3.2) |
 | `randomToken(alphabet, length)` | chaîne aléatoire (`crypto.getRandomValues`) |
 | `distance(lat1, lng1, lat2, lng2)` | distance en mètres (haversine, rayon 6 378 137 m) ; utilisée par `form.js` et `similar-issues.js` |
 | `flatString(value)` | minuscules, sans accents ni caractères autres que `a-z0-9` : comparaison d'adresses |
@@ -245,13 +249,22 @@ Toutes les URL partent de `decodeURIComponent(getInstance().api_path)`.
 | Export | Route | Remarques |
 |---|---|---|
 | `getIssues(options)` | `GET get_issues.php?<options>&scope=<scope>` | enrichit chaque observation (§3.3) ; une seule entrée par jeton (`uniqueIssues()` : avant le backend 0.0.27, une observation liée à plusieurs résolutions revenait une fois par résolution ; le statut le plus avancé est gardé, résolue > indiquée résolue > en cours > prise en compte) ; cache par URL (`issue_cache`). Normalise `usertypes` (tableau d'ids, #382) et `end_estimated` / `end_estimated_obj` (#383, `0`/`null` sur les backends < 0.0.42). Le filtre `ut` passe par `options` |
-| `createIssue(data, key)` | `POST create_issue.php[?key=]` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent ; `data.usertypes`, `data.usersubtypes` (ids séparés par des virgules, #382) et `data.end_estimated` (#383) transmis tels quels ; `end_estimated` omis quand l'utilisateur garde « durée par défaut » (le backend applique alors le défaut de la catégorie) |
+| `createIssue(data, key)` | `POST create_issue.php` | formulaire urlencodé ; génère `data.token` (8 caractères) si absent ; `data.usertypes`, `data.usersubtypes` (ids séparés par des virgules, #382) et `data.end_estimated` (#383) transmis tels quels ; `end_estimated` omis quand l'utilisateur garde « durée par défaut » (le backend applique alors le défaut de la catégorie) |
 | `createResolution(data)` | `POST create_resolution.php` | idem, sans clé |
-| `addImage(token, secretId, data, isResolution, key)` | `POST add_image.php` | `data` = JPEG en base64, envoyé en formulaire `method=base64` (§4.6) ; `key` = clé de modération (`&key=`), nécessaire pour remplacer la photo d'une observation approuvée (sinon 403 `ALREADYAPPROVED`) |
-| `acl(key)` | `GET acl.php?key=` | rôle de la clé |
-| `approve(key, token, status)` | `GET approve.php?key=&token=&approved=` | jamais mis en cache (`nocache`) |
+| `addImage(token, secretId, data, isResolution, key)` | `POST add_image.php` | `data` = JPEG en base64, envoyé en formulaire `method=base64` (§4.6) ; `key` = clé de modération, nécessaire pour remplacer la photo d'une observation approuvée (sinon 403 `ALREADYAPPROVED`) |
+| `acl(key)` | `GET acl.php` | rôle de la clé (jamais mis en cache) |
+| `openPhotoAccess(key)` | `GET acl.php` | comme `acl()`, et garde de quoi afficher les photos originales (§5.2) |
+| `approve(key, token, status)` | `GET approve.php?token=&approved=` | jamais mis en cache (`nocache`) |
+| `getResolutions(token)` | `GET get_resolutions.php?token=` | backend ≥ 0.0.44 ; `[]` sinon, ou sans résolution |
+| `panelUrl(token, size)`, `resolutionPhotoUrl(token)` | `generate_panel.php`, `get_photo.php?type=resolution` | adresses d'images |
+| `backendAtLeast(version)` | `get_scope.php` | version du backend de l'instance |
 | `deleteIssue(token, secretId)` | `GET delete.php?secretid=&token=` | |
 | `getScope()` | `GET get_scope.php?scope=` | bornes de la zone, `backend_version`, `cities`, `display_name` ; mis en cache par `request` |
+
+**Clé de modérateur** (`withKey()`) : envoyée dans l'en-tête `X-Vigilo-Key` à un backend ≥ 0.0.44, pour ne figurer ni
+dans les journaux du serveur ni dans l'historique ; en paramètre `key=` à un backend plus ancien, qui ne connaît que
+lui (et dont la réponse `OPTIONS` n'autorise pas l'en-tête). Toute nouvelle route qui prend une clé doit passer par
+`withKey()`.
 
 #### `dataManager.js`
 
@@ -294,11 +307,11 @@ moderatorKeys, moderationOff}`) et drapeaux de session :
 |---|---|
 | `cleanIssues()` | vide `#issues .cards-container`, remet `offset` à 0 |
 | `displayIssues(count)` | ajoute les `count` observations filtrées suivantes (`offset` interne) avec `issueCard()` ; retire les cartes squelettes ; message `no-issue` si aucune ; en erreur, remplace **tout `#issues`** par `errorCard(e)` |
-| `viewIssue(token)` (aussi `window.viewIssue`) | ouvre la fiche : cherche dans toutes les observations (non filtrées), sinon `getIssues({token})` ; injecte `issueDetail()`, branche la photo sur `openPhotoViewer()` (clic, Entrée ; pas pour l'image « photo manquante »), réécrit l'URL avec `permLink` (`history.replaceState`), ouvre `#modal-issue` (croix dans l'en-tête collant), lance la mini-carte et la recherche Panoramax, remplit `.similar-issues` avec `findSimilarIssues()` sur toutes les observations chargées |
+| `viewIssue(token)` (aussi `window.viewIssue`) | ouvre la fiche : cherche dans toutes les observations (non filtrées), sinon `getIssues({token})` ; injecte `issueDetail()`, branche la photo sur `openPhotoViewer()` (clic, Entrée ; pas pour l'image « photo manquante »), réécrit l'URL avec `permLink` (`history.replaceState`), ouvre `#modal-issue` (croix dans l'en-tête collant), lance la mini-carte et la recherche Panoramax, remplit `.similar-issues` avec `findSimilarIssues()` sur toutes les observations chargées et l'onglet « Suivi » (`showResolutions()`) |
 | `refreshIssueCard(issue)` | réaffiche une carte en place après une action de modération ; si elle ne correspond plus aux filtres, la retire et charge l'observation suivante |
 
-`refreshIssueCard` retrouve la carte par le sélecteur `.card[onclick="viewIssue('<token>')"]` : ne pas changer
-l'attribut `onclick` de `issue-card.js` sans adapter ce sélecteur.
+`refreshIssueCard` retrouve la carte par le sélecteur `.card[data-token='<token>']` (attribut posé par
+`issue-card.js`).
 
 #### `similar-issues.js`
 
@@ -311,6 +324,25 @@ chargée (`getIssues()` sans paramètre, donc les observations que l'instance re
 |---|---|
 | `findSimilarIssues(issue, issues)` | observations similaires, la plus proche d'abord, avec `similar_distance` (m) |
 | `similarIssuesHtml(similar)` | section de la fiche : titre avec le nombre, règle appliquée, grille de vignettes (`img_thumb`, repli `img_thumb_panel`) qui ouvrent la fiche (`viewIssue`), distance et date |
+
+#### `issue-resolutions.js`
+
+Onglet **« Suivi »** de la fiche (#388). `showResolutions(issue, issues)` demande les résolutions d'une observation
+publiée (`getResolutions()`, backend ≥ 0.0.44) et n'affiche les onglets « Observation » / « Suivi » (`.issue-tabs`,
+masqués dans `issue-detail.js`) que s'il y en a une ; sinon la fiche reste telle quelle. Pour chaque résolution :
+
+- l'historique des états avec leurs dates ;
+- le commentaire, que le backend ne donne pas pour une résolution seulement « indiquée résolue » (état 4) ;
+- la photo, **seulement quand la résolution est validée** (état 1 ; règle du backend, revérifiée ici) ;
+- les autres observations concernées, en vignettes qui ouvrent leur fiche (vignette `generate_panel.php` et jeton pour
+  une observation absente de la liste chargée).
+
+#### `actions.js`
+
+Un seul gestionnaire de clic sur `document` : un élément `data-action="<nom>"` exécute l'action de ce nom, avec ses
+attributs `data-token`, `data-status`, `data-lang`. Actions : `view-issue`, `start-form`, `start-resolution`,
+`center-on-issue`, `delete-issue`, `moderate`, `show-similar`, `share-issue`, `set-lang`. Le lien n'est pas suivi, sauf
+si l'action renvoie `true`. Pour un nouveau bouton de HTML généré : ajouter une action ici, jamais un `onclick`.
 
 #### `theme.js`
 
@@ -530,8 +562,8 @@ retirée après 3 s).
 
 | Fichier | Export par défaut | Utilisé par |
 |---|---|---|
-| `issue-card.js` | `(issue) => string` : carte de la liste, `onclick="viewIssue('<token>')"`, icônes d'état, pastille de catégorie, commentaire mis en avant (`.card-comment`, 3 lignes au plus, absent si vide), adresse, date (`data-i18n-date`) | `issue-list.js` |
-| `issue-detail.js` | `async (issue) => string` : contenu de `#modal-issue` : en-tête (catégorie, pastilles d'état, phrase d'état), photo + bouton Panoramax, commentaire mis en avant sous la photo (`.issue-quote` : citation en grand, explication en dessous, absent si les deux sont vides), tableau adresse / date / référence, mini-carte, observations similaires, pied (actions principales, partager, menu « ⋮ ») | `issue-list.js` |
+| `issue-card.js` | `(issue) => string` : carte de la liste, `data-action="view-issue"` et `data-token`, icônes d'état, pastille de catégorie, commentaire mis en avant (`.card-comment`, 3 lignes au plus, absent si vide), adresse, date (`data-i18n-date`) | `issue-list.js` |
+| `issue-detail.js` | `async (issue) => string` : contenu de `#modal-issue` : en-tête (catégorie, pastilles d'état, phrase d'état), photo + bouton Panoramax, commentaire mis en avant sous la photo (`.issue-quote` : citation en grand, explication en dessous, absent si les deux sont vides), tableau adresse / date / référence, mini-carte, observations similaires, onglet « Suivi » (masqué tant que `issue-resolutions.js` ne l'a pas rempli), pied (actions principales, partager, menu « ⋮ ») | `issue-list.js` |
 | `error.js` | `(e) => string` : carte d'erreur, détail échappé | liste, filtres, formulaire, fiche |
 | `github_issue.js` | `async () => string` : corps pré-rempli (URL-encodé) d'un ticket GitHub (navigateur, territoire, versions) | `app.js` |
 
@@ -606,11 +638,11 @@ Les boutons sans texte ont une description (`title`, et `aria-label` pour les le
 - Cache **par URL** (`requests_cache`) pour les GET : une réponse réussie est resservie sans nouvelle requête, une
   requête en cours est partagée (les appelants suivants attendent la même réponse), un échec n'est pas gardé (nouvel
   essai au prochain appel). `request(options, true)` contourne le cache.
-- Le cache vit **jusqu'au rechargement de la page**. `get_scope.php`, `citylist.json`, `acl.php` ne sont donc
-  demandés qu'une fois.
+- Le cache vit **jusqu'au rechargement de la page**. `get_scope.php`, `citylist.json` ne sont donc demandés qu'une
+  fois (`acl.php` contourne le cache : sa réponse dépend de la clé, envoyée en en-tête).
 - `vigilo-api.getIssues` a un second cache (`issue_cache`) qui garde le tableau **enrichi** : tous les modules
   partagent les mêmes objets. Une modification d'un objet (par exemple `issue.approved` dans `moderate`) est vue
-  partout. `vigilo.clearIssueCache()` le vide sans recharger la page : appelé après l'envoi d'une observation
+  partout. `vigilo.clearIssueCache()` vide les deux caches (`forgetRequests()`) sans recharger la page : appelé après l'envoi d'une observation
   (§4.6) pour que la liste et la carte réaffichées reflètent la nouvelle observation.
 
 ### 3.3 Observations (`getIssues`) et enrichissement
@@ -632,7 +664,7 @@ Chaque observation reçue (valeurs texte, voir `REST_API.md`) est complétée :
 | `usersubtypes` | tableau d'ids de sous-types de types d'usager (#382, 0.0.43 ; `[]` sans sous-type ou backend < 0.0.43) |
 | `end_estimated`, `end_estimated_obj` | date de fin estimée : entier (timestamp Unix, `0` = aucune) et `Date` correspondante ou `null` (#383) |
 | `img_thumb_panel`, `img_panel` | `generate_panel.php?s=150&token=` et `s=800` : photo pixelisée tant que non approuvée |
-| `img`, `img_thumb` | clé de modérateur enregistrée (en mode modération ou non) : `get_photo.php?token=&key=<clé>` (une clé refusée retombe sur le panneau pixelisé, `data-fallback`) ; observation approuvée : `get_photo.php?token=` ; observation de l'auteur (son `secretid` connu) : `img_panel` / `img_thumb_panel` avec `&secretid=` (non pixelisée par `generate_panel.php`) ; sinon `img_panel` / `img_thumb_panel` |
+| `img`, `img_thumb` | modérateur reconnu, mode actif : `get_photo.php?token=&pkey=<laissez-passer>` (`&key=<clé>` avec un backend < 0.0.44 ; refusé, l'image retombe sur le panneau pixelisé, `data-fallback`) ; observation approuvée : `get_photo.php?token=` ; observation de l'auteur (son `secretid` connu) : `img_panel` / `img_thumb_panel` avec `&secretid=` (non pixelisée par `generate_panel.php`) ; sinon `img_panel` / `img_thumb_panel` |
 | `permLink` | `<origine><chemin de la page>?token=<token>&instance=<nom>` (fonctionne aussi sous un chemin : `/develop/`, `/webapp/`) |
 
 ### 3.4 Filtres (`dataManager.filterIssues`)
@@ -830,8 +862,8 @@ Au `submit` du formulaire (validation HTML5 des champs `required` d'abord) :
 7. sans photo dans l'éditeur (nouvelle observation ou résolution), message `photo-required` avant tout envoi ; en
    modification, la photo n'est envoyée que si `photoChanged` (§4.7) ;
    le canvas est exporté en JPEG (qualité `JPEG_QUALITY = 0.9`) et envoyé par `addImage()` :
-   `add_image.php?token=&secretid=&method=base64[&type=resolution][&key=]`, champ `imagebin64` (backend ≥ 0.0.16 ;
-   la clé en mode modération : sans elle, le backend refuse de remplacer la photo d'une observation approuvée) ;
+   `add_image.php?token=&secretid=&method=base64[&type=resolution]`, champ `imagebin64` (backend ≥ 0.0.16 ;
+   la clé en mode modération, par `withKey()` : sans elle, le backend refuse de remplacer la photo d'une observation approuvée) ;
 8. en cas de succès, **sans recharger la page** : le cache des observations est vidé
    (`vigilo.clearIssueCache()`), les fenêtres du formulaire et de progression sont fermées, liste et carte sont
    réaffichées (`list.cleanIssues()`/`map.cleanIssues()` puis `displayIssues()` — une nouvelle observation apparaît
@@ -849,10 +881,10 @@ le canvas depuis `issue.img`, avec `crossOrigin = "Anonymous"`), point et adress
 et explication ; la photo n'est plus obligatoire. L'observation est cherchée dans la liste chargée, puis, si elle n'y
 est pas (par exemple celle qu'on vient de poster, encore non approuvée et filtrée), demandée seule au backend
 (`getIssues({token})`, comme `viewIssue`) ; introuvable, le formulaire ne s'ouvre pas en création. L'envoi suit le même
-chemin : `create_issue.php?key=` avec le `token` existant (le backend modifie l'observation). La photo n'est renvoyée
+chemin : `create_issue.php` avec la clé et le `token` existant (le backend modifie l'observation). La photo n'est renvoyée
 que si elle a changé (`photoChanged` : nouvelle photo chargée, ou dessin / rotation, signalés par l'événement
 `drawable-change` de l'éditeur) : sinon, l'original reste tel quel, sans nouvelle compression JPEG. Elle part alors par
-`add_image.php` avec le `secretid` renvoyé **et la clé** (`&key=`) : pour une observation déjà approuvée, le backend
+`add_image.php` avec le `secretid` renvoyé **et la clé** : pour une observation déjà approuvée, le backend
 répond sinon 403 `ALREADYAPPROVED`. Si la photo actuelle ne peut pas être chargée dans l'éditeur (photo absente,
 réseau), elle est affichée telle quelle avec le message `photo-kept` et conservée ; une photo choisie pendant le
 chargement n'est pas remplacée par l'ancienne. L'observation est cherchée dans toutes les observations
@@ -867,7 +899,7 @@ chargement n'est pas remplacée par l'ancienne. L'observation est cherchée dans
 - La clé est **propre à chaque instance** (`localDataManager.getModeratorKey()`, `moderatorKeys[<instance>]`) : on
   peut être modérateur sur une instance et pas sur une autre, avec une clé par instance. Elle reste dans le navigateur
   (`localStorage`) : un autre appareil, un autre navigateur ou des données effacées n'en ont pas.
-- Au démarrage, `keyState(key)` : `none` (pas de clé), sinon `acl.php?key=` → `active` (`admin` ou `moderator`, mode
+- Au démarrage, `keyState(key)` : `none` (pas de clé), sinon `openPhotoAccess(key)` (`acl.php`) → `active` (`admin` ou `moderator`, mode
   actif), `off` (reconnue mais mode désactivé sur l'appareil, `moderationOff`), `pending` (autre réponse : clé pas
   encore ajoutée dans l'admin de l'instance) ou `error` (échec de la requête). `localDataManager.setModerator(state ==
   "active")`.
@@ -892,9 +924,9 @@ chargement n'est pas remplacée par l'ancienne. L'observation est cherchée dans
 | Où | Effet |
 |---|---|
 | `moderator.js` | bandeau `#moderator-banner` sous la barre du haut (« Vous êtes modérateur », lien « Réglages ») et classe `moderator-mode` sur `<html>` (onglets et carte décalés de la hauteur du bandeau, `main.scss`) ; `window.moderate` défini ; raccourci du menu (§5.3) |
-| `vigilo-api.getIssues` | `img` / `img_thumb` = photo originale `get_photo.php?...&key=` (`activeModeratorKey()` : dès qu'une clé est enregistrée, sauf mode désactivé) |
+| `vigilo-api.getIssues` | `img` / `img_thumb` = photo originale. Une balise `<img>` ne peut pas envoyer d'en-tête : `acl.php` (backend ≥ 0.0.44) donne un **laissez-passer** `photo_pass`, valable 24 h et seulement pour lire des photos, mis dans l'adresse (`pkey=`) ; renouvelé par `getIssues()` peu avant sa fin. Backend plus ancien : la clé (`key=`) |
 | `issue-detail.js` | boutons Valider / Refuser, et dans le menu « ⋮ » : modifier, remettre à modérer, refuser |
-| `form.js` | catégories désactivées proposées ; `create_issue.php?key=` (pas de limite anti-spam, modification possible) ; `secretid` non mémorisé |
+| `form.js` | catégories désactivées proposées ; `create_issue.php` avec la clé (pas de limite anti-spam, modification possible) ; `secretid` non mémorisé |
 
 La liste n'est plus filtrée par défaut sur les observations à modérer : c'est le rôle du raccourci.
 
@@ -988,7 +1020,8 @@ Le bloc `#stats` de `index.html` inclut `stats.html` ; il s'affiche par l'onglet
 - `setLang(lang)` (global, appelé par les liens de `#modal-i18n`) : change la langue, la mémorise et appelle
   `update()`.
 - `update()` parcourt le DOM :
-  - `[data-i18n]` : `innerHTML = i18next.t(clé)` (le contenu HTML initial sert seulement avant le premier passage) ;
+  - `[data-i18n]` : `innerHTML = i18next.t(clé)`, sauf les noms donnés par l'instance ou vigilo-conf
+    (`category-name-*`, `usertype-name-*`, `usersubtype-name-*`), insérés en texte (le contenu HTML initial sert seulement avant le premier passage) ;
   - `[data-i18n-attr]` : objet JSON `{"attribut": "clé"}`, par exemple `data-i18n-attr='{"title": "close"}'` ;
   - `[data-i18n-date]` : date (`Date.toString()`) réaffichée avec `toLocaleString(<langue sans pays>)`.
 
@@ -1091,6 +1124,13 @@ docker compose up      # node:22, npm install + npm run server, port ${BIND} (.e
 - `PATH_PREFIX=/chemin` fixe le `publicPath` (sinon `auto` : URL relatives, le même build fonctionne à la racine et
   sous `/develop`). `.gitlab-ci.yml` est un reste d'une ancienne publication GitLab Pages (`PATH_PREFIX=/vigilo-ui`).
 
+**Content-Security-Policy** : `webpack/csp-plugin.js` ajoute à `index.html` et `stats-iframe.html` une balise `<meta>`
+qui n'autorise que les scripts du build (fichiers du site, et scripts en ligne des gabarits par leur empreinte,
+recalculée à chaque construction). Donc : pas d'attribut `onclick`, pas de script d'un autre site, pas d'`eval`. Les
+images, les appels d'API et les cadres restent ouverts à toute adresse (instances, fonds de carte, Panoramax). Elle
+n'est pas ajoutée en développement (`WEBPACK_MODE=development`, `webpack serve`) : vérifier donc un changement sur la
+construction de production.
+
 ### 10.2 Vérifier un changement
 
 Il n'y a pas de tests automatisés. Construire, servir `dist/` (`python3 -m http.server`), et piloter la page dans un
@@ -1189,10 +1229,10 @@ documenter la version minimale dans un commentaire.
 
 ### 12.1 Couplages et globales
 
-- **Fonctions globales** appelées depuis des attributs `onclick` de HTML généré : `viewIssue`, `centerOnIssue`,
+- **Fonctions globales** appelées par les `data-action` du HTML généré (`actions.js`) ou d'autres modules : `viewIssue`, `centerOnIssue`,
   `startForm`, `moderate` (définie seulement pour un modérateur, mode actif), `deleteIssue`, `shareIssue`, `setLang`,
-  `setInstance`. Les renommer impose de mettre à jour les gabarits ; tout jeton inséré dans un `onclick` doit passer
-  par `safeToken`.
+  `setInstance`. Les renommer impose de mettre à jour `actions.js` ; tout jeton inséré dans le HTML doit passer par
+  `safeToken`.
 - Autres globales : `window.$`, `window.vigilo`, `window.issuesmap`, `window.WE_ARE_ON_A_MOBILE`, et `M`
   (Materialize) et `L` (Leaflet), utilisés sans import dans plusieurs modules (`moderator.js`, `navs.js`, `issue-list.js`,
   `map-layers.js`, `circle-marker-dynamic.js`, `main.js`...). Ils fonctionnent parce que ces bibliothèques
@@ -1200,12 +1240,14 @@ documenter la version minimale dans un commentaire.
 - **Gestionnaires posés à l'évaluation du module** (`form.js`, `install.js`) : ils supposent que le DOM existe déjà
   (script `defer`).
 - Les modules communiquent par sélecteurs jQuery partagés (`#modal-issue`, `#issues .cards-container`, attribut
-  `onclick` des cartes...) et par un seul événement, `filterchange`.
+  `data-token` des cartes...) et par un seul événement, `filterchange`.
 - `$(dataManager)` est un objet JS utilisé comme cible d'événements jQuery.
 
 ### 12.2 Caches
 
-- Les observations, le scope, `acl.php`, les catégories et la liste des instances sont chargés une fois par page :
+- `clearIssueCache()` (après un envoi) vide le cache des observations **et** les réponses de `get_issues.php` gardées par
+  `request()`.
+- Les observations, le scope, les catégories et la liste des instances sont chargés une fois par page :
   rien ne se met à jour sans rechargement. Les actions (envoi, suppression, changement d'instance, de clé ou de mode)
   rechargent la page ; seule la modération met à jour en place.
 - `getIssues` télécharge toutes les observations du territoire : sur une grande instance, c'est le coût principal du
@@ -1219,7 +1261,7 @@ documenter la version minimale dans un commentaire.
   bouton Résoudre (0.0.14) et de la suppression par l'auteur (0.0.17), dépendance `semver`.
 - Points de repli existants : `get_categories.php` (0.0.23), `catresolvable` (liste en dur), une entrée par
   observation (`uniqueIssues`, avant 0.0.27), `archived=1` ignoré avant 0.0.29, filtre des communes (seulement si
-  `cityname` et `scope.cities` existent).
+  `cityname` et `scope.cities` existent), clé en paramètre d'URL et pas d'onglet « Suivi » avant 0.0.44.
 
 ### 12.4 Bogues et incohérences relevés (non corrigés)
 
@@ -1236,7 +1278,7 @@ documenter la version minimale dans un commentaire.
 | Liste vide | à chaque arrivée en bas de page avec une liste filtrée vide, un nouveau message « Aucun signalement » est ajouté |
 | Textes non traduits | `alert` « La localisation doit se trouver dans la zone géographique choisie. » (`form.js`), noms des fonds de carte (`map-layers.js`), attributs `title` « Filtrer » et « Ajouter une observation » (`issues.html`), textes initiaux de l'écran de chargement |
 | `?mobile` | le test `location.search.indexOf('mobile')` s'active aussi pour `?comment=automobile` |
-| Code mort | `localDataManager.setVersion` et la clé `vigilo-version`, `spinner.scss`, variable `issues` inutilisée dans `issue-map.init`, second argument de `deleteIssue('<token>','2')` |
+| Code mort | `localDataManager.setVersion` et la clé `vigilo-version`, `spinner.scss`, variable `issues` inutilisée dans `issue-map.init` |
 | Iframe | `VigiloApp.init()` s'arrête sur une `TypeError` dans `stats-iframe.html` (§6.3) ; elle y lance aussi des appels inutiles (`acl.php` si une clé est stockée, initialisation du formulaire) |
 
 ### 12.5 Fenêtre « Devenir modérateur »
@@ -1251,6 +1293,6 @@ par l'instance et la coller dans le champ.
   couleurs de catégories dans des attributs `style`.
 - Hors mode modération, les photos non approuvées ne sont affichées que par `generate_panel.php` (pixelisées) ; ne
   pas remplacer `img` par `get_photo.php` pour elles.
-- La clé de modération est stockée en clair dans `localStorage` et passée en paramètre d'URL (`get_photo.php`,
-  `approve.php`, `create_issue.php`) : elle apparaît dans l'historique réseau et les journaux du serveur de
-  l'instance.
+- Les scripts étrangers au build sont refusés par la Content-Security-Policy (§10.1).
+- La clé de modération est stockée en clair dans `localStorage`. Avec un backend ≥ 0.0.44, elle n'est plus mise dans
+  les URL (en-tête `X-Vigilo-Key`, laissez-passer pour les photos) ; avec un backend plus ancien, elle l'est encore.

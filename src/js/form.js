@@ -1061,7 +1061,7 @@ export async function init() {
       // Disabled categories are never proposed for a new/edited observation (an observation
       // already filed in a disabled category is re-added at edit prefill so it stays selected).
       if (cats[i].disable == false) {
-        $("#issue-cat").append(`<option data-i18n="category-name-${i}" value="${i}">${i18next.t("category-name-"+i)}</option>`)
+        $("#issue-cat").append($("<option>").attr({ "data-i18n": "category-name-" + i, value: i }).text(i18next.t("category-name-" + i)))
       }
     }
 
