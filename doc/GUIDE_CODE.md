@@ -1129,6 +1129,9 @@ docker compose up      # node:22, npm install + npm run server, port ${BIND} (.e
 - **Rester sur Sass 1** tant que Materialize est en version 1 : Sass 2 a supprimé `lighten()`, `darken()`… que Materialize
   utilise ; la construction réussit, mais ces couleurs sont invalides dans le CSS. Dependabot ignore donc Sass 2
   (`.github/dependabot.yml`).
+- **Rester sur Materialize 1** : la version 2 vide le composant `Modal` (`open()` / `close()` ne font plus rien), n'accepte
+  plus les objets jQuery, supprime `M.updateTextFields()` et les fichiers SCSS que `theme-variables.scss` personnalise.
+  Dependabot l'ignore (`.github/dependabot.yml`). Piste : s'en détacher petit à petit, en commençant par des `<dialog>`.
 - `overrides` de `package.json` : versions corrigées imposées à des outils de construction dont le paquet parent n'est plus
   maintenu (`renderkid`, par `html-webpack-plugin` ; `phin`, par `webpack-pwa-manifest`). Ils ne sont pas dans
   l'application livrée. `npm audit` signale encore `file-type` (par `webpack-pwa-manifest`) : sa version corrigée n'est pas
