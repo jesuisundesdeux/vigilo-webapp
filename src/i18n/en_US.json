@@ -155,6 +155,7 @@
     "solved-reports": "Reports resolved",
     "solved-reports-required": "You must select at least one resolved report",
     "location-required": "Please set the location of the observation on the map",
+    "date-invalid": "Check the date: it cannot be in the future or before 2000",
     "photo-required": "Add a photo",
     "photo-kept": "The current photo is kept. To replace it, choose another photo.",
     "date-required": "Please set the date of the observation",
