@@ -26,6 +26,9 @@ updates:
     ignore:
       - dependency-name: sass
         update-types: ["version-update:semver-major"]
+      # Materialize 2: empty Modal component, other styles and API; the interface would have to be rewritten
+      - dependency-name: "@materializecss/materialize"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: docker
     directory: /
     schedule:
