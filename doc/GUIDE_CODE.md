@@ -669,6 +669,7 @@ Chaque observation reçue (valeurs texte, voir `REST_API.md`) est complétée :
 | `end_estimated`, `end_estimated_obj` | date de fin estimée : entier (timestamp Unix, `0` = aucune) et `Date` correspondante ou `null` (#383) |
 | `img_thumb_panel`, `img_panel` | `generate_panel.php?s=150&token=` et `s=800` : photo pixelisée tant que non approuvée |
 | `img`, `img_thumb` | modérateur reconnu, mode actif : `get_photo.php?token=&pkey=<laissez-passer>` (`&key=<clé>` avec un backend < 0.0.44 ; refusé, l'image retombe sur le panneau pixelisé, `data-fallback`) ; observation approuvée : `get_photo.php?token=` ; observation de l'auteur (son `secretid` connu) : `img_panel` / `img_thumb_panel` avec `&secretid=` (non pixelisée par `generate_panel.php`) ; sinon `img_panel` / `img_thumb_panel` |
+| `no_photo` | `true` si l'instance indique que la photo n'est pas sur le serveur (`photo` = 0, backend ≥ 0.0.45) : les quatre adresses ci-dessus sont alors l'image par défaut, et le formulaire de modification ne charge aucune photo ; `false` sinon, y compris quand le champ manque |
 | `permLink` | `<origine><chemin de la page>?token=<token>&instance=<nom>` (fonctionne aussi sous un chemin : `/develop/`, `/webapp/`) |
 
 ### 3.4 Filtres (`dataManager.filterIssues`)
@@ -699,6 +700,10 @@ observations filtrées (`dataManager.getData()`), `viewIssue`, `startForm` et le
 observations (`vigilo.getIssues()`).
 
 ### 3.5 Images et replis
+
+Une observation sans photo (`no_photo`, backend ≥ 0.0.45) affiche directement `PHOTO_MISSING` (`utils.js`), sans requête :
+sinon le navigateur écrit une erreur `blocked_by_orb` dans la console pour chaque photo absente. Le mécanisme suivant
+sert aux instances plus anciennes et aux photos qui ne se chargent pas.
 
 `main.js` écoute les erreurs d'image en phase de capture sur `document` :
 
