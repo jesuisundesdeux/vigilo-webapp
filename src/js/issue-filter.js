@@ -11,7 +11,7 @@ const MODAL = "#modal-filters";
 function chip(name, value, label, color, checked) {
 	var dot = color ? `<i class="chip-dot" style="background:${escapeHtml(color)}"></i>` : "";
 	return `<label><input type="checkbox" name="${name}" value="${escapeHtml(value)}"${checked ? ' checked="checked"' : ''} />`
-		+ `<span>${dot}<span${label.i18n ? ` data-i18n="${label.i18n}"` : ''}>${escapeHtml(label.text)}</span><small class="chip-count"></small></span></label>`;
+		+ `<span>${dot}<span${label.i18n ? ` data-i18n="${escapeHtml(label.i18n)}"` : ''}>${escapeHtml(label.text)}</span><small class="chip-count"></small></span></label>`;
 }
 
 export async function init() {

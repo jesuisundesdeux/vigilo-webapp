@@ -2,10 +2,13 @@ const path = require('path');
 const MiniCssExtractPlugin = require("mini-css-extract-plugin");
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 const WebpackPwaManifest = require('webpack-pwa-manifest');
+const CspPlugin = require('./webpack/csp-plugin');
+
+const mode = process.env.WEBPACK_MODE || 'production';
 
 
 module.exports = {
-	mode: process.env.WEBPACK_MODE || 'production',
+	mode: mode,
 	entry: './src/js/main.js',
 	output: {
 		// content hash in file names so browsers never keep a stale bundle after a deploy
@@ -92,7 +95,9 @@ module.exports = {
 					purpose: 'maskable'
 				}
 			]
-		})
+		}),
+		// not in development: source maps by eval() and the socket of the dev server
+		...(mode == 'production' && !process.env.WEBPACK_SERVE ? [new CspPlugin()] : [])
 	],
 	devServer: {
 		static: path.join(__dirname, 'dist'),

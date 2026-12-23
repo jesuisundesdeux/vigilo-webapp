@@ -4,7 +4,7 @@ import { escapeHtml, safeToken } from '../js/utils';
 
 export default function (issue) {
   return `<div class="col s12 m12 l6 xl4">
-  <div class="card horizontal" onclick="viewIssue('${safeToken(issue.token)}')">
+  <div class="card horizontal" data-action="view-issue" data-token="${safeToken(issue.token)}">
       <div class="card-image">
           <img src="${escapeHtml(issue.img_thumb)}" data-fallback="${escapeHtml(issue.img_thumb_panel)}" loading="lazy" decoding="async" alt="">
       </div>
@@ -17,7 +17,7 @@ export default function (issue) {
             ${(issue.status == 3) ? '<i class="material-icons" data-i18n-attr=\'{"title": "status-inprogress-long"}\' title="'+i18next.t("status-inprogress-long")+'">hourglass_empty</i>' : ''}
             ${(issue.status == 4) ? '<i class="material-icons" data-i18n-attr=\'{"title": "status-done-long"}\' title="'+i18next.t("status-done-long")+'">done</i>' : ''}
             ${(LocalDataManager.getTokenSecretId(issue.token) != undefined) ? '<i class="material-icons" data-i18n-attr=\'{"title": "i-make-it"}\' title="'+i18next.t("i-make-it")+'">person</i>' : ''}
-            <span class="cat-dot" style="background-color: ${escapeHtml(issue.color)}"></span><span data-i18n="category-name-${escapeHtml(issue.categorie)}">${i18next.t("category-name-"+issue.categorie)}</span>
+            <span class="cat-dot" style="background-color: ${escapeHtml(issue.color)}"></span><span data-i18n="category-name-${escapeHtml(issue.categorie)}">${escapeHtml(i18next.t("category-name-"+issue.categorie))}</span>
           </h5>
           ${issue.comment ? `<p class="card-comment">${escapeHtml(issue.comment)}</p>` : ""}
           ${(issue.usertypes && issue.usertypes.length) ? `<p class="usertype-badges">${issue.usertypes.map((ut) => `<span class="usertype-badge" data-i18n="usertype-name-${escapeHtml(ut)}">${escapeHtml(i18next.t("usertype-name-"+ut))}</span>`).join(" ")}</p>` : ""}

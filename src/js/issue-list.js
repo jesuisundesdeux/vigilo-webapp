@@ -8,6 +8,7 @@ import { showIssueMiniMap } from './issue-minimap';
 import { safeToken } from './utils';
 import { findPanoramaxPicture, openPanoramaxViewer } from './panoramax';
 import { findSimilarIssues, similarIssuesHtml } from './similar-issues';
+import { showResolutions } from './issue-resolutions';
 import { openPhotoViewer } from './photo-viewer';
 /**
  * Functions for issues list
@@ -66,6 +67,8 @@ export async function viewIssue(token) {
 		// Similar observations (same category, nearby or same address), computed from the loaded list
 		$("#modal-issue .similar-issues").html(similarIssuesHtml(findSimilarIssues(issue[0], issues)));
 		$("#modal-issue .modal-content").scrollTop(0);
+		// "Follow-up" tab, only if the observation is in a resolution
+		showResolutions(issue[0], issues);
 		// "See with Panoramax" button, only if a street-level picture exists there
 		var row = $("#modal-issue .panoramax-row");
 		findPanoramaxPicture(issue[0].lat_float, issue[0].lon_float).then((picture) => {
@@ -89,7 +92,7 @@ export async function viewIssue(token) {
  * reloading the list nor losing the scroll position.
  */
 export async function refreshIssueCard(issue) {
-	var card = $("#issues .card[onclick=\"viewIssue('" + safeToken(issue.token) + "')\"]").parent();
+	var card = $("#issues .card[data-token='" + safeToken(issue.token) + "']").parent();
 	var stillMatchesFilters = (await dataManager.getData()).some((i) => i.token == issue.token);
 	if (stillMatchesFilters) {
 		card.replaceWith(issueCard(issue));

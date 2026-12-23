@@ -75,7 +75,18 @@ html[data-theme="dark"] {
     .issue-menu-item.danger, .issue-menu-item.danger i { color: #ff8a80; }
     .issue-menu-divider { background: $dark-border; }
   }
-  .similar-issues {
+  .issue-tabs { border-bottom-color: $dark-border; }
+  .issue-tab { color: $dark-ink-soft; &[aria-selected="true"] { color: $dark-ink; } }
+  .issue-resolutions {
+    .resolution + .resolution { border-top-color: $dark-border; }
+    .resolution-photo { background: $dark-surface-2; }
+    .resolution-step::before { background: $dark-border !important; }
+    .resolution-step-icon { background: $dark-surface-2; color: $dark-ink; }
+    .resolution-step-taked, .resolution-step-inprogress { .resolution-step-icon { background: rgba(#4c8dff, .2); color: #a9c8ff; } }
+    .resolution-step-done, .resolution-step-resolved { .resolution-step-icon { background: rgba(#43a047, .22); color: #98dba5; } }
+    .resolution-step-text time { color: $dark-ink-soft; }
+  }
+  .similar-issues, .issue-resolutions {
     border-top-color: $dark-border;
     .similar-issue { border-color: $dark-border; color: $dark-ink; background: $dark-surface-2; }
     .similar-issue-caption { color: $dark-ink-soft; }

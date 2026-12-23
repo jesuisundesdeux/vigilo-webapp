@@ -8,6 +8,8 @@ const LANGUAGES = {
     "en_US": "🇺🇸🇬🇧 English"
 };
 
+const INSTANCE_NAMES = /^(category|usertype|usersubtype)-name-/;
+
 export async function init() {
     var data = {};
     var cats = await vigiloconfig.getCategories();
@@ -34,7 +36,7 @@ export async function init() {
                     (subs[s].i18n[i] !== undefined && subs[s].i18n[i] !== "") ? subs[s].i18n[i] : subs[s].name;
             }
         }
-        $("#modal-i18n .modal-content .collection").append(`<a href="#!" onclick="setLang('${i}')" class="collection-item">${LANGUAGES[i]}</a>`)
+        $("#modal-i18n .modal-content .collection").append(`<a href="#!" data-action="set-lang" data-lang="${i}" class="collection-item">${LANGUAGES[i]}</a>`)
     }
     i18next.init({
         lng: 'fr_FR',
@@ -51,7 +53,14 @@ export async function init() {
 }
 function update(){
     $('[data-i18n]').each(function(){
-        this.innerHTML = i18next.t($(this).data('i18n'));
+        var key = String($(this).data('i18n'));
+        // Names given by the instance or vigilo-conf: text only. The other texts are the
+        // application's own (src/i18n), some contain HTML.
+        if (INSTANCE_NAMES.test(key)) {
+            this.textContent = i18next.t(key);
+        } else {
+            this.innerHTML = i18next.t(key);
+        }
     })
     $('[data-i18n-attr]').each(function(){
         var map = $(this).data('i18n-attr');
@@ -61,7 +70,7 @@ function update(){
     })
     $('[data-i18n-date]').each(function(){
         var mdate = new Date($(this).data('i18n-date'));
-        this.innerHTML = mdate.toLocaleString(i18next.language.split("_")[0]);
+        this.textContent = mdate.toLocaleString(i18next.language.split("_")[0]);
     })
 }
 function setLang(lang) {
