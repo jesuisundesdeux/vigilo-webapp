@@ -1161,7 +1161,7 @@ Les noms de fichiers contiennent un hash : pas de problème de cache après un d
 `stats-iframe.html` gardent leur nom).
 
 **Image Docker** (`.github/workflows/docker.yml`, `Dockerfile`) : construction en deux étapes (`node:22-alpine` puis
-`nginx:1.28-alpine` avec `docker/nginx.conf`), publiée sur `ghcr.io/jesuisundesdeux/vigilo-webapp` : `X.Y.Z`, `X.Y`,
+`nginx:1.30-alpine` avec `docker/nginx.conf`), publiée sur `ghcr.io/jesuisundesdeux/vigilo-webapp` : `X.Y.Z`, `X.Y`,
 `X` et `latest` pour un tag `vX.Y.Z` (refusé s'il ne correspond pas à `package.json`), `edge` pour chaque push sur
 `master` ; les pull requests construisent l'image sans la publier. nginx sert `dist/` à la racine, avec des
 redirections relatives (`absolute_redirect off`) pour fonctionner derrière un proxy sous un chemin ; `index.html` et
