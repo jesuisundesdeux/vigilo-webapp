@@ -902,6 +902,12 @@ $("#modal-form form").submit((e) => {
   data.time.setHours(time[0])
   data.time.setMinutes(time[1])
   data.time = data.time.getTime()
+  // Same limits as the backend (>= 0.0.44): camera or phone with a wrong clock. Old observations stay editable.
+  if (!data.token && (data.time < Date.UTC(2000, 0, 1) || data.time > Date.now() + 24 * 3600 * 1000)) {
+    M.toast({html: i18next.t('date-invalid'), classes: "red"})
+    e.preventDefault();
+    return
+  }
 
   var isResolution = resolutionIssue !== null;
   var resolvedToken = isResolution ? resolutionIssue.token : null;
@@ -1061,7 +1067,7 @@ export async function init() {
       // Disabled categories are never proposed for a new/edited observation (an observation
       // already filed in a disabled category is re-added at edit prefill so it stays selected).
       if (cats[i].disable == false) {
-        $("#issue-cat").append(`<option data-i18n="category-name-${i}" value="${i}">${i18next.t("category-name-"+i)}</option>`)
+        $("#issue-cat").append($("<option>").attr({ "data-i18n": "category-name-" + i, value: i }).text(i18next.t("category-name-" + i)))
       }
     }
 

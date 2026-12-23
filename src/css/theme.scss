@@ -948,7 +948,8 @@ nav {
 }
 
 // Similar observations, at the bottom of the observation window (js/similar-issues.js)
-.similar-issues {
+// (same grid in the follow-up tab, js/issue-resolutions.js)
+.similar-issues, .issue-resolutions {
   border-top: 1px solid $vigilo-border;
   margin-top: 8px;
   padding-top: 12px;
@@ -990,6 +991,89 @@ nav {
     overflow: hidden;
     text-overflow: ellipsis;
   }
+}
+
+// ---- Observation window: tabs, and follow-up of the resolution (js/issue-resolutions.js)
+.issue-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid $vigilo-border;
+  &[hidden] { display: none; }
+}
+.issue-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 14px;
+  margin-bottom: -1px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  // Materialize gives every focused button a background
+  &, &:hover, &:focus { background: transparent; }
+  color: $vigilo-ink-soft;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  .material-icons { font-size: 20px; }
+  &[aria-selected="true"] { color: $vigilo-ink; border-bottom-color: $vigilo-yellow; }
+  &:focus-visible { outline: 2px solid $vigilo-yellow; outline-offset: -2px; border-radius: 6px; }
+}
+.issue-resolutions {
+  border-top: 0;
+  margin-top: 0;
+  padding-top: 0;
+  .resolution + .resolution { border-top: 1px solid $vigilo-border; margin-top: 20px; padding-top: 20px; }
+  .resolution-layout.with-photo {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 24px;
+    @media (max-width: 700px) { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  }
+  h6.issue-label { display: block; margin: 0 0 10px; }
+  .resolution-steps { list-style: none; margin: 0 0 16px; padding: 0; }
+  .resolution-step {
+    position: relative;
+    display: flex;
+    gap: 12px;
+    padding-bottom: 18px;
+    // line down to the next step
+    &:not(:last-child)::before {
+      content: "";
+      position: absolute;
+      left: 15px;
+      top: 32px;
+      bottom: 0;
+      width: 2px;
+      background: $vigilo-border;
+    }
+    &:last-child { padding-bottom: 0; }
+  }
+  .resolution-step-icon {
+    flex: none;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background: #eceff1;
+    color: #455a64;
+    i { font-size: 18px; }
+  }
+  .resolution-step-taked, .resolution-step-inprogress { .resolution-step-icon { background: #e3ecfb; color: #1d4f9c; } }
+  .resolution-step-done, .resolution-step-resolved { .resolution-step-icon { background: #dff3e4; color: #1e6b34; } }
+  .resolution-step-text {
+    display: flex;
+    flex-direction: column;
+    padding-top: 4px;
+    strong { font-weight: 600; }
+    time { font-size: .85rem; color: $vigilo-ink-soft; }
+  }
+  .resolution-step.current strong { font-weight: 700; }
+  .resolution-comment { margin: 0 0 16px; white-space: pre-line; overflow-wrap: anywhere; }
+  .resolution-photo { display: block; width: 100%; max-height: 420px; object-fit: contain; border-radius: $vigilo-radius-small; background: #f0f1f3; cursor: zoom-in; }
+  .resolution-others-title { margin-top: 20px; }
 }
 
 // ---- Sources of the picture of the form: file, camera (mobile), Panoramax view, same tiles

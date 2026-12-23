@@ -40,6 +40,7 @@ document.addEventListener('error', (e) => {
 // registers the install prompt listener before the app is initialized
 import './install';
 import { hideSplash } from './splash';
+import './actions';
 import VigiloApp from './app';
 window.vigilo = new VigiloApp();
 // the loading screen goes away when the app is ready, or if it fails to start

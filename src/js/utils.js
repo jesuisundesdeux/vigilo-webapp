@@ -65,6 +65,18 @@ function make_request(options) {
     });
 }
 
+/** Is the version `version` ("0.0.44", "0.0.44-dev") at least `minimum`? false when unknown */
+export function versionAtLeast(version, minimum) {
+    var numbers = (v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0);
+    var a = numbers(version), b = numbers(minimum);
+    for (var i = 0; i < b.length; i++) {
+        if ((a[i] || 0) != b[i]) {
+            return (a[i] || 0) > b[i];
+        }
+    }
+    return true;
+}
+
 export function escapeHtml(value) {
     if (value === undefined || value === null) {
         return "";
@@ -77,10 +89,6 @@ export function escapeHtml(value) {
         .replace(/'/g, "&#39;");
 }
 
-/**
- * Keep only characters allowed in an issue token, so it can be safely
- * embedded in an inline JS handler (e.g. onclick="viewIssue('...')").
- */
 /** Distance in meters between two points (latitude / longitude in degrees) */
 export function distance(lat1, lng1, lat2, lng2) {
     var rad = Math.PI / 180;
@@ -106,6 +114,7 @@ export function flatString(value) {
     return String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
 }
 
+/** Keep only characters allowed in an issue token (attributes, URLs, selectors) */
 export function safeToken(token) {
     return String(token || "").replace(/[^A-Za-z0-9_-]/g, "");
 }
@@ -118,6 +127,15 @@ export function randomToken(alphabet, length) {
         token += alphabet[values[i] % alphabet.length];
     }
     return token;
+}
+
+/** Forget the cached answers of a route, asked again next time (requests in progress are kept) */
+export function forgetRequests(route) {
+    Object.keys(requests_cache).forEach((url) => {
+        if (url.indexOf("/" + route) >= 0 && requests_cache[url].status != STATUS_PENDING) {
+            delete requests_cache[url];
+        }
+    });
 }
 
 export function request(options, nocache) {
