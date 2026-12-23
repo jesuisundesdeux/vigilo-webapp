@@ -65,6 +65,9 @@ function make_request(options) {
     });
 }
 
+/** Default image of an observation without photo */
+export const PHOTO_MISSING = require('../img/photo-missing.svg');
+
 /** Is the version `version` ("0.0.44", "0.0.44-dev") at least `minimum`? false when unknown */
 export function versionAtLeast(version, minimum) {
     var numbers = (v) => String(v || "").split(".").map((n) => parseInt(n, 10) || 0);

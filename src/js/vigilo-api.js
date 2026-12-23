@@ -9,7 +9,7 @@ function baseUrl() {
     return decodeURIComponent(vigiloconfig.getInstance().api_path)
 };
 
-import {request, randomToken, versionAtLeast, forgetRequests} from './utils';
+import {request, randomToken, versionAtLeast, forgetRequests, PHOTO_MISSING} from './utils';
 var issue_cache = {};
 
 // Is the backend of the instance at least `version`? false when it can't be told
@@ -150,7 +150,12 @@ export async function getIssues(options) {
                             item.img_thumb_panel = baseUrl() + "/generate_panel.php?s=150&token=" + item.token;
                             item.img_panel = baseUrl() + "/generate_panel.php?s=800&token=" + item.token;
                             var secretid = localDataManager.getTokenSecretId(item.token);
-                            if (photoAccess.param) {
+                            // no photo on the server (backend >= 0.0.45): default image, nothing to ask for
+                            // (field absent on older instances: the photo is requested, see main.js)
+                            item.no_photo = item.photo !== undefined && parseInt(item.photo) === 0;
+                            if (item.no_photo) {
+                              item.img = item.img_thumb = item.img_panel = item.img_thumb_panel = PHOTO_MISSING;
+                            } else if (photoAccess.param) {
                               // moderators see every original photo (refused, e.g. pass expired: the image falls
                               // back on the pixelated panel)
                               item.img = item.img_thumb = baseUrl() + "/get_photo.php?token=" + item.token + photoAccess.param;
