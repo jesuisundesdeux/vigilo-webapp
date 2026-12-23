@@ -1124,6 +1124,9 @@ npm run server         # webpack serve : 0.0.0.0, port 80, dist/ en statique
 docker compose up      # node:22, npm install + npm run server, port ${BIND} (.env : 0.0.0.0:80)
 ```
 
+- **Rester sur Sass 1** tant que Materialize est en version 1 : Sass 2 a supprimé `lighten()`, `darken()`… que Materialize
+  utilise ; la construction réussit, mais ces couleurs sont invalides dans le CSS. Dependabot ignore donc Sass 2
+  (`.github/dependabot.yml`).
 - `overrides` de `package.json` : versions corrigées imposées à des outils de construction dont le paquet parent n'est plus
   maintenu (`renderkid`, par `html-webpack-plugin` ; `phin`, par `webpack-pwa-manifest`). Ils ne sont pas dans
   l'application livrée. `npm audit` signale encore `file-type` (par `webpack-pwa-manifest`) : sa version corrigée n'est pas
@@ -1161,7 +1164,7 @@ Les noms de fichiers contiennent un hash : pas de problème de cache après un d
 `stats-iframe.html` gardent leur nom).
 
 **Image Docker** (`.github/workflows/docker.yml`, `Dockerfile`) : construction en deux étapes (`node:22-alpine` puis
-`nginx:1.28-alpine` avec `docker/nginx.conf`), publiée sur `ghcr.io/jesuisundesdeux/vigilo-webapp` : `X.Y.Z`, `X.Y`,
+`nginx:1.30-alpine` avec `docker/nginx.conf`), publiée sur `ghcr.io/jesuisundesdeux/vigilo-webapp` : `X.Y.Z`, `X.Y`,
 `X` et `latest` pour un tag `vX.Y.Z` (refusé s'il ne correspond pas à `package.json`), `edge` pour chaque push sur
 `master` ; les pull requests construisent l'image sans la publier. nginx sert `dist/` à la racine, avec des
 redirections relatives (`absolute_redirect off`) pour fonctionner derrière un proxy sous un chemin ; `index.html` et
