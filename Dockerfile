@@ -1,6 +1,6 @@
 # Web app served by nginx (ghcr.io/jesuisundesdeux/vigilo-webapp), used by vigilo-demo.
 # Optional config.json next to index.html: {"conf_url": "..."} (see doc/GUIDE_CODE.md).
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --no-audit --no-fund
